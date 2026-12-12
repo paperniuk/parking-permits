@@ -1,0 +1,12 @@
+# Course files and exported PDF / PPTX stay out: the list of all teams has student IDs
+/*.pdf
+/*.pptx
+
+*.db
+*.sqlite
+__pycache__/
+.venv/
+.DS_Store
+.claude/
+.vscode/
+.idea/

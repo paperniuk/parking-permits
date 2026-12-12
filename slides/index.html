@@ -1,0 +1,174 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Team 9: Parking permits</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+<!--
+  One section is one slide. Copy, move or delete them freely.
+  The blue lines are the questions from the course template: keep them, answer under them.
+  Grey text in [ ] is still missing: write your own and remove class="todo".
+  Long text shrinks by itself, but a few words look better.
+  Screenshot instead of a panel: <img src="../docs/screenshots/name.png" alt="what it shows">
+-->
+
+<!-- ===== Erik ===== -->
+
+<section><img class="permit" src="img/permit.svg" alt="A parking permit"></section>
+
+<section class="lot">
+  <img class="full" src="img/lot.svg" alt="A full car park seen from above, one car looking for a space">
+  <div><h2>Why it is useful</h2><h1>Guards see at once who may park</h1></div>
+</section>
+
+<section class="title">
+  <img class="permit" src="img/permit.svg" alt="">
+  <div>
+    <h1>Parking permits</h1>
+    <p>Team 9</p>
+    <p>The database behind campus parking</p>
+    <table class="team">
+      <tr><td>Lo Hung-Chun</td><td>1123506</td><td>Table builder</td></tr>
+      <tr><td>Carlene Amelya</td><td>1123522</td><td>Designer</td></tr>
+      <tr><td>Erik Paperniuk</td><td>1123540</td><td>Query writer</td></tr>
+      <tr><td>Lovenson Beaucicot</td><td>1123557</td><td>Programmer</td></tr>
+      <tr><td>Phiwumusa Mavin Nxumalo</td><td>1133541</td><td>Presenter</td></tr>
+    </table>
+  </div>
+</section>
+
+<section><h2>Who uses it?</h2><h1>Students, staff and campus guards</h1></section>
+
+<section><h2>What does it keep?</h2><h1>Owners, vehicles, zones, permits, violations</h1></section>
+
+<section><h2>One question it answers</h2><h1>Can this car park in this zone today?</h1></section>
+
+<!-- ===== Carlene ===== -->
+
+<!-- With the picture: <section class="white"><img src="../docs/er.png" alt="E-R diagram"></section> -->
+<section class="white"><h2>E-R Diagram</h2>
+  <h1 class="todo">[Paste your E-R diagram here]</h1>
+  <p class="todo">Show: entity sets, relationship sets, attributes, primary keys underlined, cardinality (1-to-many, many-to-many)</p>
+</section>
+
+<section>
+  <div class="pair">
+    <div><h2>Entity sets</h2><p>Owner<br>Vehicle<br>Zone<br>Violation</p></div>
+    <div><h2>Relationship sets</h2><p>Owner — Vehicle<br><small>one-to-many</small></p><p>Vehicle — Violation<br><small>one-to-many</small></p><p>Zone — Violation<br><small>one-to-many</small></p><p>Permit: Vehicle — Zone<br><small>many-to-many</small></p></div>
+  </div>
+</section>
+
+<section><h2>One design choice</h2><h1>A permit links one vehicle to one zone</h1><p>One car can use many zones, and one zone holds many cars</p></section>
+
+<!-- ===== Lo Hung-Chun ===== -->
+
+<section>
+  <h2>Tables, Keys and Why BCNF</h2>
+  <table class="keys">
+    <tr><th>Table</th><th>Primary key</th><th>Foreign keys</th><th>Why it is in BCNF</th></tr>
+    <tr><td>owners</td><td class="todo">[key]</td><td class="todo">[key → table]</td><td class="todo">[one sentence]</td></tr>
+    <tr><td>vehicles</td><td class="todo">[key]</td><td class="todo">[key → table]</td><td class="todo">[one sentence]</td></tr>
+    <tr><td>zones</td><td class="todo">[key]</td><td class="todo">[key → table]</td><td class="todo">[one sentence]</td></tr>
+    <tr><td>permits</td><td class="todo">[key]</td><td class="todo">[key → table]</td><td class="todo">[one sentence]</td></tr>
+    <tr><td>violations</td><td class="todo">[key]</td><td class="todo">[key → table]</td><td class="todo">[one sentence]</td></tr>
+  </table>
+</section>
+
+<section><h2>One constraint (check or unique)</h2><pre class="todo">[check (…) or unique (…)]</pre></section>
+
+<section><h2>Rows inserted</h2><h1 class="todo">[0] owners, [0] vehicles, [0] permits</h1></section>
+
+<!-- ===== Erik ===== -->
+
+<section><h2>Query 1</h2><h1>Which cars may park in Zone A today?</h1></section>
+
+<section><h2>SQL</h2><pre class="todo">select …
+from …  join …  on …
+where …;</pre></section>
+
+<!-- <u> draws a number plate. <td class="yes"> is green, <td class="no"> is red -->
+<section>
+  <h2>Result</h2>
+  <table class="result todo">
+    <tr><td><u>TST-0001</u></td><td>value</td><td class="yes">value</td></tr>
+    <tr><td><u>TST-0002</u></td><td>value</td><td class="yes">value</td></tr>
+    <tr><td><u>TST-0003</u></td><td>value</td><td class="no">value</td></tr>
+  </table>
+  <div class="said"><h2>What the result tells us</h2><p class="todo">[one sentence]</p></div>
+</section>
+
+<section><h2>Query 2</h2><h1>Which zone has the most violations?</h1></section>
+
+<section><h2>SQL</h2><pre class="todo">select …, count(*)
+from …
+group by …;</pre></section>
+
+<section>
+  <h2>Result</h2>
+  <table class="result todo">
+    <tr><td>value</td><td>0</td></tr>
+    <tr><td>value</td><td>0</td></tr>
+    <tr><td>value</td><td>0</td></tr>
+  </table>
+  <div class="said"><h2>What the result tells us</h2><p class="todo">[one sentence]</p></div>
+</section>
+
+<!-- ===== Lovenson ===== -->
+
+<section><div class="plate">DEMO</div></section>
+
+<!-- Keep the next two in case the live demo fails -->
+<section><h2>Python Program — Search</h2><pre class="todo">cur.execute("select … where … = ?", (value,))
+for row in cur.fetchall():
+    print(row)</pre><h2>Output</h2><div class="panel todo">[Paste a cropped screenshot of the program running here]</div></section>
+
+<section><h2>Python Program — Insert</h2><pre class="todo">cur.execute("insert into … values (?, ?, ?)",
+            (v1, v2, v3))
+conn.commit()</pre><h2>Output</h2><div class="panel todo">[Paste a cropped screenshot of the program running here]</div></section>
+
+<section><h2>Why ?</h2><h1>Typed text stays data, so it cannot change our SQL</h1></section>
+
+<!-- Bonus: delete what is not done -->
+<section>
+  <h2>Bonus — Rollback: move a permit to a new car</h2>
+  <pre class="todo">begin;
+update …;
+insert into …;
+rollback;</pre>
+  <div class="said"><h2>Why it helps</h2><p>Both steps happen, or neither does</p></div>
+</section>
+
+<section>
+  <h2>Bonus — Index: find the permits of one zone</h2>
+  <pre class="todo">create index … on … (…);</pre>
+  <div class="pair">
+    <div><h2>Before</h2><p>SCAN<br><small>reads the whole table</small></p></div>
+    <div><h2>After</h2><p>SEARCH<br><small>goes straight to the zone</small></p></div>
+  </div>
+</section>
+
+<!-- ===== Free: anyone can present this ===== -->
+
+<section><h1>One more thing…</h1></section>
+
+<section><div class="panel todo">The extra part</div><p>Extra, built with AI tools</p></section>
+
+<!-- ===== Musa ===== -->
+
+<section><h2>What we built</h2><h1>5 tables, 5 queries, a Python search and insert</h1></section>
+
+<section><h2>What was hardest</h2><h1 class="todo">[one sentence]</h1></section>
+
+<section><h2>What we would add next</h2><h1>Fines and online payment</h1></section>
+
+<section class="title">
+  <img class="permit" src="img/permit.svg" alt="">
+  <div><h1>Questions?</h1></div>
+</section>
+
+<script src="slides.js"></script>
+</body>
+</html>

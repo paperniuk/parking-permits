@@ -1,0 +1,146 @@
+/* Every slide is 1920 x 1080. 36px here equals 18pt in PowerPoint: go no smaller. */
+:root {
+  --text: -apple-system, BlinkMacSystemFont, "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+  --mono: Menlo, Consolas, monospace;
+  --plate: "DIN Alternate", Bahnschrift, "Arial Narrow", sans-serif;
+  --soft: #b9c4d0;
+  --metal: linear-gradient(#fff, #dfe4e8 60%, #c8ced4);
+}
+
+* { box-sizing: border-box; margin: 0; }
+body { background: #04060a; }
+
+section {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 56px;
+  width: 1920px;
+  height: 1080px;
+  padding: 90px 120px;
+  overflow: hidden;
+  color: #fff;
+  background: radial-gradient(ellipse 75% 70% at 50% 42%, #26364a 0, #101823 48%, #04060a 100%);
+  font: 60px/1.3 var(--text);
+  text-align: center;
+}
+
+h1 { max-width: 100%; font-size: 168px; font-weight: 600; line-height: 1.04; letter-spacing: -0.022em; text-wrap: balance; }
+h2 { font-size: 60px; font-weight: 500; line-height: 1.2; color: #63a9ff; }
+p { color: var(--soft); text-wrap: balance; }
+.said p, .pair p { color: #fff; }
+.pair { display: grid; grid-template-columns: 1fr 1fr; gap: 120px; width: 100%; text-align: left; }
+.pair p { margin-top: 28px; font-size: 68px; line-height: 1.16; font-weight: 500; }
+pre + .pair { width: 1260px; }
+.pair small { font-size: 44px; font-weight: 400; color: var(--soft); }
+img { max-width: 100%; max-height: 100%; min-height: 0; object-fit: contain; }
+.full { position: absolute; inset: 0; width: 100%; height: 100%; }
+.permit { flex: none; height: 954px; max-height: none; margin-bottom: -110px; }
+.todo { opacity: 0.42; }
+h2 + h1 { font-size: 132px; }
+
+/* Slides with their own layout */
+.title { flex-direction: row; gap: 120px; text-align: left; }
+.title h1 { font-size: 124px; white-space: nowrap; }
+.title p { margin-top: 14px; }
+.title table { margin-top: 46px; }
+.lot { background: #000; }
+.lot div { position: absolute; right: 960px; max-width: 800px; text-align: right; }
+.lot h2 { margin-bottom: 20px; }
+.lot h1.todo { opacity: 0.6; }
+.white { padding: 40px; color: #14181c; background: #fff; }
+.white h2 { color: #0b57c9; }
+.white p { max-width: 1500px; color: #14181c; }
+
+/* Code */
+pre { font: 88px/1.5 var(--mono); text-align: left; color: #dfe7ef; }
+pre b { font-weight: 400; color: #63a9ff; }
+.panel {
+  flex: 1;
+  align-self: stretch;
+  display: grid;
+  place-items: center;
+  background: #0007;
+  border-radius: 28px;
+  box-shadow: inset 0 1px 0 #ffffff2e;
+}
+
+/* Tables */
+table { border-spacing: 0; text-align: left; font-variant-numeric: tabular-nums; }
+.team { font-size: 36px; line-height: 1.6; white-space: nowrap; }
+.team td { padding: 0 36px 0 0; }
+.team td + td { color: var(--soft); }
+.keys { width: 100%; font-size: 50px; }
+.keys th { padding: 0 40px 26px 0; font-weight: 400; color: var(--soft); }
+.keys td { padding: 26px 40px 26px 0; border-top: 2px solid #ffffff26; vertical-align: top; }
+.keys td:first-child { font-weight: 600; }
+.result { border-spacing: 0 34px; font-size: 84px; font-weight: 500; }
+.result td { padding-right: 130px; }
+.result td:last-child { padding-right: 0; }
+.yes { color: #4fd68a; }
+.no { color: #ff6b5e; }
+
+/* Number plates */
+u {
+  display: block;
+  padding: 20px 40px 12px;
+  font: 600 92px/1 var(--plate);
+  letter-spacing: 0.03em;
+  text-decoration: none;
+  color: #14181c;
+  background: var(--metal);
+  border-radius: 18px;
+  box-shadow: inset 0 0 0 4px #fff, inset 0 0 0 7px #14181c, 0 14px 30px #0009;
+}
+.plate {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 1060px;
+  height: 500px;
+  padding-top: 40px;
+  font: 600 300px/1 var(--plate);
+  letter-spacing: 0.04em;
+  text-indent: 0.04em;
+  color: #14181c;
+  background: var(--metal);
+  border-radius: 44px;
+  box-shadow: inset 0 0 0 10px #f7f9fa, inset 0 0 0 16px #14181c, 0 50px 90px #000b;
+}
+.plate::before, .plate::after {
+  content: "";
+  position: absolute;
+  top: 42px;
+  left: 250px;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #fff, #8c949b 55%, #4d545a);
+}
+.plate::after { left: auto; right: 250px; }
+
+/* Presenting. Without the script the slides follow each other down the page. */
+.live, .live body { height: 100%; overflow: hidden; }
+.live section {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%) scale(var(--scale, 1));
+  opacity: 0;
+  visibility: hidden;
+}
+/* Added after the first slide is on screen, so that opening the file does not flash. */
+.ready section { transition: opacity 0.4s, visibility 0.4s; }
+.live section.on { opacity: 1; visibility: visible; }
+@media (prefers-reduced-motion: reduce) { .ready section { transition: none; } }
+
+@media print {
+  @page { size: 1920px 1080px; margin: 0; }
+  .live, .live body { height: auto; overflow: visible; }
+  section { break-after: page; }
+  section:last-of-type { break-after: auto; }
+  .live section, .ready section { position: relative; top: 0; left: 0; transform: none; opacity: 1; visibility: visible; transition: none; }
+  * { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+}

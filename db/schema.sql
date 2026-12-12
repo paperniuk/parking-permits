@@ -1,0 +1,2 @@
+-- create table: primary keys, at least 2 foreign keys,
+-- one many-to-many table, one check or unique
