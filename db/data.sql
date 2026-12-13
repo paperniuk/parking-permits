@@ -20,7 +20,8 @@ VALUES
 ('DEMO-007', 'BMW', '320i', 'Black', 7),
 ('DEMO-008', 'Mercedes-Benz', 'C-Class', 'White', 8),
 ('DEMO-009', 'Kia', 'Sportage', 'Green', 9),
-('DEMO-010', 'Suzuki', 'Swift', 'Yellow', 10);
+('DEMO-010', 'Suzuki', 'Swift', 'Yellow', 10),
+('DEMO-011', 'Toyota', 'Yaris', 'Blue', 10);
 
 INSERT INTO permit(permit_id, start_date, end_date, status, plate_number)
 VALUES
