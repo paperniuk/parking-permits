@@ -43,10 +43,10 @@ VALUES
 (2, '2026-02-10', 'Expired permit', 300.00, 1, 'DEMO-002', 2),
 (3, '2026-03-05', 'Parking in restricted zone', 800.00, 0, 'DEMO-003', 1),
 (4, '2026-03-12', 'Overstaying parking time', 400.00, 1, 'DEMO-004', 3),
-(5, '2026-04-20', 'Illegal parking', 500.00, 0, 'DEMO-005', 2),
+(5, '2026-04-20', 'Illegal parking', 400.00, 0, 'DEMO-005', 2),
 (6, '2026-05-08', 'Blocking emergency access', 1000.00, 0, 'DEMO-006', 1),
-(7, '2026-06-14', 'Expired permit', 300.00, 1, 'DEMO-007', 3),
+(7, '2026-06-14', 'Expired permit', 400.00, 1, 'DEMO-007', 3),
 (8, '2026-07-22', 'Parking in restricted zone', 800.00, 0, 'DEMO-008', 2),
-(9, '2026-08-11', 'Illegal parking', 500.00, 1, 'DEMO-009', 1),
-(10, '2026-09-03', 'Overstaying parking time', 400.00, 0, 'DEMO-010', 1);
+(9, '2026-08-11', 'Illegal parking', 700.00, 1, 'DEMO-009', 1),
+(10, '2026-09-03', 'Overstaying parking time', 600.00, 0, 'DEMO-010', 1);
 
