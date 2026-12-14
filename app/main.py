@@ -71,6 +71,10 @@ def insert_vehicle(conn):
     plate_number = input("Plate number: ").strip().upper()
     make = input("Make: ").strip()
     model = input("Model: ").strip()
+    if not plate_number or not make or not model:
+        print("Plate number, make, and model are required.")
+        return
+
     color = input("Color (optional): ").strip() or None
     owner_id = input("Owner ID: ").strip()
 
