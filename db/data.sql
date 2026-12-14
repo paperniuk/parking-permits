@@ -12,13 +12,13 @@
 INSERT INTO vehicle(plate_number, make, model, color, owner_id)
 VALUES
 ('DEMO-001', 'Toyota', 'Corolla', 'White', 1),
-('DEMO-002', 'Honda', 'Civic', 'Black', 2),
+('DEMO-002', 'Honda', 'CBR500R', 'Black', 2),
 ('DEMO-003', 'Nissan', 'Sentra', 'Silver', 3),
 ('DEMO-004', 'Hyundai', 'Elantra', 'Blue', 4),
-('DEMO-005', 'Mazda', 'Mazda3', 'Red', 5),
+('DEMO-005', 'Yamaha', 'MT-07', 'Red', 5),
 ('DEMO-006', 'Ford', 'Focus', 'Grey', 6),
 ('DEMO-007', 'BMW', '320i', 'Black', 7),
-('DEMO-008', 'Mercedes-Benz', 'C-Class', 'White', 8),
+('DEMO-008', 'Kawasaki', 'Ninja 400', 'White', 8),
 ('DEMO-009', 'Kia', 'Sportage', 'Green', 9),
 ('DEMO-010', 'Suzuki', 'Swift', 'Yellow', 10),
 ('DEMO-011', 'Toyota', 'Yaris', 'Blue', 10);
@@ -35,6 +35,20 @@ VALUES
 (8, '2026-12-01', '2027-12-01', 'active', 'DEMO-008'),
 (9, '2026-12-10', '2027-12-10', 'revoked', 'DEMO-009'),
 (10, '2026-02-01', '2027-02-01', 'active', 'DEMO-010');
+
+INSERT INTO permit_zone (permit_id, zone_id)
+VALUES
+(1, 1),
+(1, 3),
+(2, 2),
+(3, 1),
+(4, 1),
+(5, 2),
+(6, 3),
+(7, 3),
+(8, 2),
+(9, 1),
+(10, 3);
 
 INSERT INTO violation
 (violation_id, violation_date, reason, fine_amount, paid, plate_number, zone_id)
