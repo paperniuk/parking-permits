@@ -1,6 +1,7 @@
 "use strict";
 
-/* Find a spot, projector screen. Three top-down parking lots, drawn as SVG.
+/* Find a spot, projector screen. One drone view of the whole facility:
+   the entrance with the gate, the road, and the three lots as one scene.
    Polls /api/screen once a second and animates what changed. */
 
 const $ = (sel) => document.querySelector(sel);
@@ -9,31 +10,62 @@ const lotsEl = $("#lots");
 const NS = "http://www.w3.org/2000/svg";
 
 const REDUCED = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-const { esc, isBike, carScale, carSprite, bikeSprite } = window.Sprites;
+const { esc, isBike, carSprite, bikeSprite } = window.Sprites;
 
-const lots = new Map();   // zone_id -> {root, cars, fx, head, count, more}
-const known = new Map();  // plate -> {node, zone, bay, scale}
+const SCENE_W = 1460;
+const SCENE_H = 800;
+const GATE_X = 1190;
+const GATE_Y = 760;
+const PLAZA_Y = 430;
+
+/* where each lot sits in the scene, and the road a car takes to get there */
+const ZONES = {
+  1: {
+    rect: [30, 40, 660, 360],
+    label: [30, 28],
+    count: [690, 28],
+    road: [[GATE_X, 790], [GATE_X, PLAZA_Y], [652, PLAZA_Y], [652, 195]],
+  },
+  2: {
+    rect: [760, 40, 660, 360],
+    label: [760, 28],
+    count: [1420, 28],
+    road: [[GATE_X, 790], [GATE_X, PLAZA_Y], [730, PLAZA_Y], [730, 195]],
+  },
+  3: {
+    rect: [30, 480, 1070, 290],
+    label: [30, 468],
+    count: [1100, 468],
+    road: [[GATE_X, 790], [GATE_X, 620], [1040, 620]],
+  },
+};
+
+let known = new Map();  // plate -> {node, zone, bay, scale}
+let labelNodes = {};    // zone_id -> {count, more}
 let lastEventId = 0;
 let firstPaint = true;
 let qrDrawn = false;
 
-/* ---------- lot geometry (viewBox 460 x 700) ---------- */
+/* ---------- lot geometry ---------- */
 
 function bayList(zoneId) {
-  const bike = zoneId === 2;
-  const bays = [];
-  if (bike) {
-    for (let i = 0; i < 6; i++) bays.push({ x: 141, y: 40 + i * 36 + 15, a: -90, bike: true });
-    for (let i = 0; i < 4; i++) bays.push({ x: 141, y: 240 + i * 52 + 23, a: -90, bike: false });
-    for (let i = 0; i < 10; i++) bays.push({ x: 319, y: 40 + i * 52 + 23, a: 90, bike: false });
+  const top = [];
+  const bot = [];
+  const narrow = [];
+  if (zoneId === 1) {
+    for (let i = 0; i < 10; i++) top.push({ x: 68 + i * 58, y: 105, a: 0, w: 56, bike: false });
+    for (let i = 0; i < 10; i++) bot.push({ x: 68 + i * 58, y: 285, a: 180, w: 56, bike: false });
+  } else if (zoneId === 2) {
+    for (let i = 0; i < 10; i++) narrow.push({ x: 785 + i * 34, y: 105, a: 0, w: 30, bike: true });
+    for (let i = 0; i < 10; i++) bot.push({ x: 798 + i * 58, y: 285, a: 180, w: 56, bike: false });
   } else {
-    for (let i = 0; i < 10; i++) bays.push({ x: 141, y: 40 + i * 52 + 23, a: -90, bike: false });
-    for (let i = 0; i < 10; i++) bays.push({ x: 319, y: 40 + i * 52 + 23, a: 90, bike: false });
+    for (let i = 0; i < 10; i++) top.push({ x: 90 + i * 104, y: 545, a: 0, w: 100, bike: false });
+    for (let i = 0; i < 10; i++) bot.push({ x: 90 + i * 104, y: 695, a: 180, w: 100, bike: false });
   }
-  return bays;
+  return { top, bot, narrow, all: narrow.concat(top, bot) };
 }
 
-/* alternate the two columns, so a half-full lot spreads out like a real one */
+/* alternate the two rows, so a half-full lot spreads out like a real one */
 function interleave(a, b) {
   const out = [];
   for (let i = 0; i < Math.max(a.length, b.length); i++) {
@@ -43,58 +75,79 @@ function interleave(a, b) {
   return out;
 }
 
-function bayMarks(bays) {
-  return bays.map((b) => {
-    const h = b.bike ? 30 : 46;
-    const x = b.x < 230 ? 94 : 272;
-    return `<rect x="${x}" y="${b.y - h / 2}" width="94" height="${h}" fill="none"
-      stroke="#cfd6dc" stroke-opacity="${b.bike ? 0.4 : 0.5}" stroke-width="2.5"/>`;
+function bayMarks(zoneId) {
+  const zones = bayList(zoneId);
+  const all = zones.all;
+  return all.map((b) => {
+    const depth = 90;
+    return `<rect x="${b.x - b.w / 2}" y="${b.y - depth / 2}" width="${b.w}" height="${depth}"
+      fill="none" stroke="#cfd6dc" stroke-opacity="${b.bike ? 0.4 : 0.5}" stroke-width="2.5"/>`;
   }).join("");
 }
 
-function lotSvg(zone) {
-  const bays = bayList(zone.zone_id);
-  return `<svg viewBox="0 0 460 700" preserveAspectRatio="xMidYMid meet">
-    <rect x="6" y="6" width="448" height="688" rx="16" fill="#22262b" stroke="#ffffff14"/>
-    <rect x="190" y="20" width="80" height="660" fill="#2a2f35"/>
-    <line x1="230" y1="34" x2="230" y2="626" stroke="#cfd6dc" stroke-opacity=".14" stroke-width="3" stroke-dasharray="16 14"/>
-    ${bayMarks(bays)}
-    <rect x="286" y="620" width="40" height="54" rx="6" fill="#16202e" stroke="#ffffff22"/>
-    <rect x="292" y="628" width="28" height="14" rx="3" fill="#63a9ff" opacity=".45"/>
-    <circle cx="196" cy="648" r="7" fill="#16202e" stroke="#63a9ff"/>
-    <g transform="translate(196 648)"><g class="arm">
-      <rect x="0" y="-3" width="88" height="6" rx="3" fill="#e9ecee"/>
-      <rect x="14" y="-3" width="12" height="6" fill="#ff6b5e"/>
-      <rect x="40" y="-3" width="12" height="6" fill="#ff6b5e"/>
-      <rect x="66" y="-3" width="12" height="6" fill="#ff6b5e"/>
+/* ---------- the one scene ---------- */
+
+function sceneSvg(zones) {
+  const z1 = ZONES[1];
+  const z2 = ZONES[2];
+  const z3 = ZONES[3];
+  const rect = (z) => `<rect x="${z.rect[0]}" y="${z.rect[1]}" width="${z.rect[2]}" height="${z.rect[3]}"
+    rx="14" fill="#22262b" stroke="#ffffff14"/>`;
+  const label = (z, name) => `<text x="${z.label[0]}" y="${z.label[1]}" font-size="21" font-weight="600"
+    fill="#ffffff">${esc(name)}</text>
+    <text id="count-${z === z1 ? 1 : z === z2 ? 2 : 3}" x="${z.count[0]}" y="${z.count[1]}"
+    font-size="21" font-weight="600" fill="#4fd68a" text-anchor="end"></text>
+    <text id="more-${z === z1 ? 1 : z === z2 ? 2 : 3}" x="${z.rect[0] + z.rect[2] - 12}"
+    y="${z.rect[1] + z.rect[3] - 12}" font-size="16" fill="#b9c4d0" text-anchor="end"
+    style="display:none"></text>`;
+  return `<svg id="scene-svg" viewBox="0 0 ${SCENE_W} ${SCENE_H}" preserveAspectRatio="xMidYMid meet">
+    <rect x="0" y="0" width="${SCENE_W}" height="${SCENE_H}" fill="#0b1016"/>
+    <!-- the road: plaza and the entrance -->
+    <rect x="20" y="400" width="1420" height="60" fill="#2a2f35"/>
+    <line x1="40" y1="430" x2="1420" y2="430" stroke="#cfd6dc" stroke-opacity=".14" stroke-width="3" stroke-dasharray="16 14"/>
+    <rect x="1150" y="460" width="80" height="340" fill="#2a2f35"/>
+    <line x1="1190" y1="480" x2="1190" y2="780" stroke="#cfd6dc" stroke-opacity=".14" stroke-width="3" stroke-dasharray="16 14"/>
+    <!-- the lots, their aisles and the drives into the road -->
+    ${rect(z1)}
+    <rect x="40" y="150" width="640" height="90" fill="#2a2f35"/>
+    <rect x="560" y="240" width="60" height="160" fill="#2a2f35"/>
+    ${bayMarks(1)}
+    ${rect(z2)}
+    <rect x="770" y="150" width="640" height="90" fill="#2a2f35"/>
+    <rect x="700" y="240" width="60" height="160" fill="#2a2f35"/>
+    ${bayMarks(2)}
+    ${rect(z3)}
+    <rect x="40" y="590" width="1060" height="60" fill="#2a2f35"/>
+    <rect x="1100" y="590" width="50" height="60" fill="#2a2f35"/>
+    ${bayMarks(3)}
+    ${label(z1, "Building 7 Underground Parking")}
+    ${label(z2, "Motorcycle Parking")}
+    ${label(z3, "Dormitory 3 Underground Parking")}
+    <!-- the gate at the entrance -->
+    <rect x="1240" y="712" width="44" height="56" rx="6" fill="#16202e" stroke="#ffffff22"/>
+    <rect x="1247" y="720" width="30" height="14" rx="3" fill="#63a9ff" opacity=".45"/>
+    <circle cx="${GATE_X - 40}" cy="${GATE_Y}" r="7" fill="#16202e" stroke="#63a9ff"/>
+    <g transform="translate(${GATE_X - 40} ${GATE_Y})"><g class="arm">
+      <rect x="0" y="-3" width="80" height="6" rx="3" fill="#e9ecee"/>
+      <rect x="12" y="-3" width="12" height="6" fill="#ff6b5e"/>
+      <rect x="36" y="-3" width="12" height="6" fill="#ff6b5e"/>
+      <rect x="60" y="-3" width="12" height="6" fill="#ff6b5e"/>
     </g></g>
-    <rect class="flash" x="6" y="6" width="448" height="688" rx="16" fill="#ff6b5e"/>
+    <rect class="flash" x="0" y="0" width="${SCENE_W}" height="${SCENE_H}" fill="#ff6b5e"/>
     <g class="cars"></g>
     <g class="fx"></g>
   </svg>`;
 }
 
-function buildLots(zones) {
+function buildScene(zones) {
   lotsEl.textContent = "";
+  lotsEl.innerHTML = sceneSvg(zones);
+  labelNodes = {};
   for (const zone of zones) {
-    const root = document.createElement("div");
-    root.className = "lot";
-    root.innerHTML = `
-      <div class="lot-head">
-        <span class="lot-name">${esc(zone.zone_name)}</span>
-        <span class="lot-count"></span>
-      </div>
-      <span class="lot-more" hidden></span>
-      ${lotSvg(zone)}`;
-    lotsEl.appendChild(root);
-    lots.set(zone.zone_id, {
-      root,
-      cars: root.querySelector(".cars"),
-      fx: root.querySelector(".fx"),
-      count: root.querySelector(".lot-count"),
-      more: root.querySelector(".lot-more"),
-      capacity: zone.capacity,
-    });
+    labelNodes[zone.zone_id] = {
+      count: document.getElementById("count-" + zone.zone_id),
+      more: document.getElementById("more-" + zone.zone_id),
+    };
   }
 }
 
@@ -147,75 +200,72 @@ function makeCarNode(car, scale) {
   return node;
 }
 
-function openGate(zoneId, ms) {
-  const lot = lots.get(zoneId);
-  if (!lot) return;
-  lot.root.classList.add("open");
-  clearTimeout(lot.openTimer);
-  lot.openTimer = setTimeout(() => lot.root.classList.remove("open"), ms || 1900);
+function openGate(ms) {
+  lotsEl.classList.add("open");
+  clearTimeout(openGate.timer);
+  openGate.timer = setTimeout(() => lotsEl.classList.remove("open"), ms || 2200);
 }
 
-function flashRed(zoneId) {
-  const lot = lots.get(zoneId);
-  if (!lot || REDUCED) return;
-  lot.root.classList.remove("flash-red");
-  void lot.root.offsetWidth;
-  lot.root.classList.add("flash-red");
+function flashRed() {
+  if (REDUCED) return;
+  lotsEl.classList.remove("flash-red");
+  void lotsEl.offsetWidth;
+  lotsEl.classList.add("flash-red");
+}
+
+function roadFrames(zoneId, bay) {
+  const road = ZONES[zoneId].road;
+  const aisleY = road[road.length - 1][1];
+  const steps = road.length + 2;  // road points, the aisle run, then the bay
+  const frames = [{ x: GATE_X, y: 790, a: 0, o: 0 }];
+  road.forEach((point, index) => {
+    frames.push({ x: point[0], y: point[1], a: 0, o: (index + 1) / (steps - 1) });
+  });
+  frames.push({ x: bay.x, y: aisleY, a: 0, o: (steps - 1) / (steps - 1) - 0.15 });
+  frames.push({ x: bay.x, y: bay.y, a: bay.a, o: 1 });
+  return frames;
 }
 
 function driveIn(node, bay, zoneId) {
-  applyCar(node, { x: 230, y: 720, a: 0 });
-  openGate(zoneId);
-  tweenCar(node, [
-    { x: 230, y: 720, a: 0, o: 0 },
-    { x: 230, y: bay.y, a: 0, o: 0.6 },
-    { x: bay.x, y: bay.y, a: bay.a, o: 1 },
-  ], 1000);
+  applyCar(node, { x: GATE_X, y: 790, a: 0 });
+  openGate();
+  tweenCar(node, roadFrames(zoneId, bay), 1600);
 }
 
 function driveOut(info, onGone) {
-  const bay = info.bay;
-  tweenCar(info.node, [
-    { x: bay.x, y: bay.y, a: bay.a, o: 0 },
-    { x: 230, y: bay.y, a: 0, o: 0.4 },
-    { x: 230, y: 760, a: 0, o: 1 },
-  ], 900, onGone);
+  const frames = roadFrames(info.zone, info.bay).reverse()
+    .map((f, i) => ({ ...f, o: 1 - f.o }));
+  frames.push({ x: GATE_X, y: 830, a: 0, o: 1 });
+  tweenCar(info.node, frames, 1200, onGone);
 }
 
-function moveCar(node, from, to) {
-  openGate(lotZoneOf(node));
-  tweenCar(node, [
+function moveCar(node, from, to, zoneId) {
+  openGate();
+  const road = ZONES[zoneId].road;
+  const aisleY = road[road.length - 1][1];
+  const frames = [
     { x: from.x, y: from.y, a: from.a, o: 0 },
-    { x: 230, y: from.y, a: 0, o: 0.35 },
-    { x: 230, y: to.y, a: 0, o: 0.7 },
+    { x: from.x, y: aisleY, a: 0, o: 0.35 },
+    { x: to.x, y: aisleY, a: 0, o: 0.7 },
     { x: to.x, y: to.y, a: to.a, o: 1 },
-  ], 1100);
-}
-
-function lotZoneOf(node) {
-  for (const [zoneId, lot] of lots) {
-    if (lot.cars.contains(node)) return zoneId;
-  }
-  return 1;
+  ];
+  tweenCar(node, frames, 1100);
 }
 
 /* ---------- guard ticket popping over a car ---------- */
 
-function ticketPop(zoneId, bay) {
-  const lot = lots.get(zoneId);
-  if (!lot) return;
+function ticketPop(bay) {
+  const fx = lotsEl.querySelector(".fx");
   const g = document.createElementNS(NS, "g");
   g.innerHTML = `
-    <g transform="translate(0 0)">
-      <rect x="-30" y="-78" width="60" height="76" rx="4" fill="#f4f1e8" stroke="#14181c" stroke-width="2"/>
-      <rect x="-30" y="-78" width="60" height="16" fill="#8a231b"/>
-      <text x="0" y="-66" text-anchor="middle" font-size="11" font-weight="700" fill="#f4f1e8">TICKET</text>
-      <line x1="-22" y1="-52" x2="22" y2="-52" stroke="#5c6068" stroke-width="2"/>
-      <line x1="-22" y1="-42" x2="14" y2="-42" stroke="#5c6068" stroke-width="2"/>
-      <line x1="-22" y1="-32" x2="18" y2="-32" stroke="#8a231b" stroke-width="3"/>
-    </g>`;
+    <rect x="-30" y="-78" width="60" height="76" rx="4" fill="#f4f1e8" stroke="#14181c" stroke-width="2"/>
+    <rect x="-30" y="-78" width="60" height="16" fill="#8a231b"/>
+    <text x="0" y="-66" text-anchor="middle" font-size="11" font-weight="700" fill="#f4f1e8">TICKET</text>
+    <line x1="-22" y1="-52" x2="22" y2="-52" stroke="#5c6068" stroke-width="2"/>
+    <line x1="-22" y1="-42" x2="14" y2="-42" stroke="#5c6068" stroke-width="2"/>
+    <line x1="-22" y1="-32" x2="18" y2="-32" stroke="#8a231b" stroke-width="3"/>`;
   g.setAttribute("transform", `translate(${bay.x} ${bay.y - 40}) scale(0)`);
-  lot.fx.appendChild(g);
+  fx.appendChild(g);
   const start = performance.now();
   function step() {
     const t = Math.min(1, (performance.now() - start) / 250);
@@ -231,29 +281,28 @@ function ticketPop(zoneId, bay) {
 
 function handleGateEvent(ev) {
   if (ev.result === "red") {
-    const lot = lots.get(ev.zone_id);
-    if (!lot) return;
-    const node = makeCarNode({ color: ev.color, model: ev.model, unpaid: false }, carScale(ev.model));
-    lot.cars.appendChild(node);
-    applyCar(node, { x: 230, y: 690, a: 0 });
-    flashRed(ev.zone_id);
+    const cars = lotsEl.querySelector(".cars");
+    const node = makeCarNode({ color: ev.color, model: ev.model, unpaid: false }, 0.4);
+    cars.appendChild(node);
+    applyCar(node, { x: GATE_X, y: 740, a: 0 });
+    flashRed();
     node.style.transition = "opacity 0.9s ease";
     setTimeout(() => { node.style.opacity = "0"; }, 16);
     tweenCar(node, [
-      { x: 230, y: 690, a: 0, o: 0 },
-      { x: 230, y: 775, a: 0, o: 1 },
+      { x: GATE_X, y: 740, a: 0, o: 0 },
+      { x: GATE_X, y: 830, a: 0, o: 1 },
     ], 900, () => node.remove());
     return;
   }
   if (ev.result === "green" || ev.result === "free") {
-    openGate(ev.zone_id);
+    openGate();
     return;
   }
   if (ev.result === "caught") {
     const info = known.get(ev.plate_number);
     if (info) {
       info.node.classList.add("unpaid");
-      ticketPop(ev.zone_id, info.bay);
+      ticketPop(info.bay);
     }
   }
 }
@@ -261,7 +310,7 @@ function handleGateEvent(ev) {
 /* ---------- the once-a-second diff ---------- */
 
 function applyScreen(data) {
-  if (lots.size === 0) buildLots(data.zones);
+  if (!labelNodes[1]) buildScene(data.zones);
 
   const parkedByZone = new Map();
   for (const car of data.parked_cars) {
@@ -273,14 +322,12 @@ function applyScreen(data) {
   for (const zone of data.zones) {
     const cars = parkedByZone.get(zone.zone_id) || [];
     const bays = bayList(zone.zone_id);
+    const mixed = interleave(bays.top, bays.bot);
+    const bikeOrder = bays.narrow.concat(mixed);
+    const carOrder = mixed.concat(bays.narrow);
     const taken = new Set();
-    const carLeft = bays.filter((b) => !b.bike && b.x < 230);
-    const carRight = bays.filter((b) => !b.bike && b.x >= 230);
-    const mixed = interleave(carLeft, carRight);
-    const bikeOrder = bays.filter((b) => b.bike).concat(mixed);
-    const carOrder = mixed.concat(bays.filter((b) => b.bike));
     const sorted = cars.slice().sort((a, b) => a.plate_number.localeCompare(b.plate_number));
-    const shown = sorted.slice(0, bays.length);
+    const shown = sorted.slice(0, bays.all.length);
     for (const car of shown) {
       const order = isBike(car.model) ? bikeOrder : carOrder;
       let bay = null;
@@ -290,11 +337,11 @@ function applyScreen(data) {
       taken.add(bay);
       want.set(car.plate_number, { car, zone: zone.zone_id, bay });
     }
-    const lot = lots.get(zone.zone_id);
-    lot.count.textContent = cars.length + " / " + zone.capacity;
+    const nodes = labelNodes[zone.zone_id];
+    nodes.count.textContent = cars.length + " / " + zone.capacity;
     const overflow = cars.length - shown.length;
-    lot.more.hidden = overflow <= 0;
-    if (overflow > 0) lot.more.textContent = "+" + overflow + " more";
+    nodes.more.style.display = overflow > 0 ? "" : "none";
+    if (overflow > 0) nodes.more.textContent = "+" + overflow + " more";
   }
 
   for (const [plate, info] of Array.from(known)) {
@@ -306,6 +353,7 @@ function applyScreen(data) {
     }
   }
 
+  const carsLayer = lotsEl.querySelector(".cars");
   for (const [plate, w] of want) {
     const existing = known.get(plate);
     if (existing) {
@@ -313,13 +361,13 @@ function applyScreen(data) {
       const moved = existing.bay.x !== w.bay.x || existing.bay.y !== w.bay.y
         || existing.bay.a !== w.bay.a;
       if (moved) {
-        moveCar(existing.node, existing.bay, w.bay);
+        moveCar(existing.node, existing.bay, w.bay, w.zone);
       }
       existing.bay = w.bay;
     } else {
-      const scale = carScale(w.car.model);
+      const scale = isBike(w.car.model) ? 0.5 : 0.4;
       const node = makeCarNode(w.car, scale);
-      lots.get(w.zone).cars.appendChild(node);
+      carsLayer.appendChild(node);
       known.set(plate, { node, zone: w.zone, bay: w.bay });
       if (firstPaint) applyCar(node, { x: w.bay.x, y: w.bay.y, a: w.bay.a });
       else driveIn(node, w.bay, w.zone);

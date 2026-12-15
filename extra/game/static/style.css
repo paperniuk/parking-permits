@@ -285,58 +285,32 @@ body.projector { overflow: hidden; }
 #stage header h1 { font-size: 46px; font-weight: 600; letter-spacing: -0.02em; }
 #stage header .sub { font-size: 21px; color: var(--soft); }
 
-/* the three lots */
+/* one drone view of the whole facility */
 #lots {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 20px;
-  padding: 14px 20px 10px 40px;
+  padding: 10px 20px 6px 40px;
   min-height: 0;
 }
-
-.lot {
-  display: flex;
-  flex-direction: column;
-  min-height: 0;
-  padding: 12px 14px 8px;
-  background: #0a0f16cc;
-  border: 1px solid var(--line);
-  border-radius: 18px;
-}
-
-.lot-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
-.lot-name { font-size: 21px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.lot-count { font-size: 21px; font-weight: 600; color: var(--green); font-variant-numeric: tabular-nums; white-space: nowrap; }
-.lot-more {
-  align-self: flex-start;
-  margin-top: 4px;
-  padding: 2px 10px;
-  border: 1px solid #ffffff30;
-  border-radius: 999px;
-  font-size: 14px;
-  color: var(--soft);
-}
-.lot svg { flex: 1; min-height: 0; width: 100%; }
+#lots svg { display: block; width: 100%; height: 100%; }
 
 /* gate barrier: down by default, up while a car passes */
-.lot .arm {
+#lots .arm {
   transform-box: fill-box;
   transform-origin: 0% 50%;
   transition: transform 0.55s ease;
 }
-.lot.open .arm { transform: rotate(-78deg); }
+#lots.open .arm { transform: rotate(-78deg); }
 
-.lot .flash { opacity: 0; pointer-events: none; }
-.lot.flash-red .flash { animation: lot-flash 0.8s ease; }
+#lots .flash { opacity: 0; pointer-events: none; }
+#lots.flash-red .flash { animation: lot-flash 0.8s ease; }
 @keyframes lot-flash {
   0% { opacity: 0; }
-  25% { opacity: 0.32; }
+  25% { opacity: 0.22; }
   100% { opacity: 0; }
 }
 
 /* cars standing in a bay */
-.lot .car .outline { opacity: 0; }
-.lot .car.unpaid .outline { opacity: 1; }
+#lots .car .outline { opacity: 0; }
+#lots .car.unpaid .outline { opacity: 1; }
 
 /* side panels */
 #rail {
@@ -428,6 +402,6 @@ body.projector { overflow: hidden; }
 /* ---------- reduced motion ---------- */
 
 @media (prefers-reduced-motion: reduce) {
-  .lot .arm, .scene .arm, .ticket, .ticket .stamp, .bar-fill { transition: none; }
-  .lot.flash-red .flash, .scene.flash-red .flash { animation: none; opacity: 0.25; }
+  #lots .arm, .scene .arm, .ticket, .ticket .stamp, .bar-fill { transition: none; }
+  #lots.flash-red .flash, .scene.flash-red .flash { animation: none; opacity: 0.25; }
 }
