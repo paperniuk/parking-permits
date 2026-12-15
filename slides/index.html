@@ -139,9 +139,9 @@
 <!-- ===== Carlene ===== -->
 
 <!-- With the picture: <section class="white"><img src="../docs/er.png" alt="E-R diagram"></section> -->
-<section class="white"><h2>E-R Diagram</h2>
-  <h1 class="todo">[Paste your E-R diagram here]</h1>
-  <p class="todo">Show: entity sets, relationship sets, attributes, primary keys underlined, cardinality (1-to-many, many-to-many)</p>
+<section class="white">
+  <img src="../docs/er.png" alt="Parking Permits E-R diagram">
+  <p>Owner to vehicle is one-to-many; permit to zone is many-to-many.</p>
 </section>
 
 <section>
@@ -156,54 +156,59 @@
 <!-- ===== Lo Hung-Chun ===== -->
 
 <section>
+  <style>
+    table.keys { font-size: 40px; }
+    table.keys th, table.keys td { padding: 6px 14px; }
+  </style>
   <h2>Tables, Keys and Why BCNF</h2>
   <table class="keys">
     <tr><th>Table</th><th>Primary key</th><th>Foreign keys</th><th>Why it is in BCNF</th></tr>
-    <tr><td>owners</td><td class="todo">[key]</td><td class="todo">[key → table]</td><td class="todo">[one sentence]</td></tr>
-    <tr><td>vehicles</td><td class="todo">[key]</td><td class="todo">[key → table]</td><td class="todo">[one sentence]</td></tr>
-    <tr><td>zones</td><td class="todo">[key]</td><td class="todo">[key → table]</td><td class="todo">[one sentence]</td></tr>
-    <tr><td>permits</td><td class="todo">[key]</td><td class="todo">[key → table]</td><td class="todo">[one sentence]</td></tr>
-    <tr><td>violations</td><td class="todo">[key]</td><td class="todo">[key → table]</td><td class="todo">[one sentence]</td></tr>
+    <tr><td>owner</td><td>owner_id</td><td>none</td><td>Every column depends only on owner_id</td></tr>
+    <tr><td>zone</td><td>zone_id</td><td>none</td><td>Every column depends only on zone_id</td></tr>
+    <tr><td>vehicle</td><td>plate_number</td><td>owner_id → owner</td><td>Every column depends only on plate_number</td></tr>
+    <tr><td>permit</td><td>permit_id</td><td>plate_number → vehicle</td><td>Every column depends only on permit_id</td></tr>
+    <tr><td>permit_zone</td><td>permit_id, zone_id</td><td>permit_id → permit, zone_id → zone</td><td>Only key columns, nothing else depends on them</td></tr>
+    <tr><td>violation</td><td>violation_id</td><td>plate_number → vehicle, zone_id → zone</td><td>Every column depends only on violation_id</td></tr>
   </table>
 </section>
 
-<section><h2>One constraint (check or unique)</h2><pre class="todo">[check (…) or unique (…)]</pre></section>
+<section><h2>One constraint (check or unique)</h2><pre>check (end_date &gt;= start_date)</pre><p>In the permit table: a permit cannot end before it starts</p></section>
 
-<section><h2>Rows inserted</h2><h1 class="todo">[0] owners, [0] vehicles, [0] permits</h1></section>
-
+<section><h2>Rows inserted</h2><h1>10 owners, 11 vehicles, 10 permits</h1><p>55 rows in 6 tables</p></section>
 <!-- ===== Erik ===== -->
 
-<section><h2>Query 1</h2><h1>Which cars may park in Zone A today?</h1></section>
+<section><h2>Query 1</h2><h1>Which cars may park in Building 7 today?</h1></section>
 
-<section><h2>SQL</h2><pre class="todo">select …
-from …  join …  on …
-where …;</pre></section>
+<section><h2>SQL</h2><pre>select distinct v.plate_number, o.first_name, o.last_name
+from permit p
+join vehicle v on p.plate_number = v.plate_number
+join owner o on v.owner_id = o.owner_id
+join permit_zone pz on p.permit_id = pz.permit_id
+join zone z on pz.zone_id = z.zone_id
+where z.zone_name = 'Building 7 Underground Parking'
+  and p.status = 'active'
+  and current_date between p.start_date and p.end_date
+order by v.plate_number;</pre></section>
 
 <!-- <u> draws a number plate. <td class="yes"> is green, <td class="no"> is red -->
 <section>
   <h2>Result</h2>
-  <table class="result todo">
-    <tr><td><u>TST-0001</u></td><td>value</td><td class="yes">value</td></tr>
-    <tr><td><u>TST-0002</u></td><td>value</td><td class="yes">value</td></tr>
-    <tr><td><u>TST-0003</u></td><td>value</td><td class="no">value</td></tr>
-  </table>
-  <div class="said"><h2>What the result tells us</h2><p class="todo">[one sentence]</p></div>
+  <img src="../docs/screenshots/q1.png" alt="Query 1 result">
+  <div class="said"><h2>What the result tells us</h2><p>Only two cars may park in Building 7 today.</p></div>
 </section>
 
 <section><h2>Query 2</h2><h1>Which zone has the most violations?</h1></section>
 
-<section><h2>SQL</h2><pre class="todo">select …, count(*)
-from …
-group by …;</pre></section>
+<section><h2>SQL</h2><pre>select z.zone_name, count(*) as violation_count
+from violation v
+join zone z on v.zone_id = z.zone_id
+group by z.zone_id, z.zone_name
+order by violation_count desc, z.zone_name;</pre></section>
 
 <section>
   <h2>Result</h2>
-  <table class="result todo">
-    <tr><td>value</td><td>0</td></tr>
-    <tr><td>value</td><td>0</td></tr>
-    <tr><td>value</td><td>0</td></tr>
-  </table>
-  <div class="said"><h2>What the result tells us</h2><p class="todo">[one sentence]</p></div>
+  <img src="../docs/screenshots/q2.png" alt="Query 2 result">
+  <div class="said"><h2>What the result tells us</h2><p>Building 7 has the most violations: 5 out of 10.</p></div>
 </section>
 
 <!-- ===== Lovenson ===== -->
