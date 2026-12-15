@@ -1,0 +1,4 @@
+# The game database and its WAL files stay out of git.
+game.db
+game.db-wal
+game.db-shm
