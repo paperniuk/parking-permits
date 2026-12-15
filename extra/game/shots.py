@@ -309,11 +309,15 @@ def main():
                 time.sleep(2.2)
                 eval_page(page, 'doAction("/api/park", {zone_id: 1, anyway: true})')
                 time.sleep(2.4)
+                last = eval_page(page, 'JSON.stringify(window.__lastAction || null)')
                 unpaid = db_count(
                     "SELECT COUNT(*) FROM violation WHERE plate_number = 'DEMO-011' AND paid = 0")
                 standing = db_count(
                     "SELECT COUNT(*) FROM parked WHERE plate_number = 'DEMO-011'")
-                print(f"  attempt {attempt}: unpaid={unpaid} standing={standing}")
+                hook = json.loads(last.get("result", {}).get("value") or "null") or {}
+                payload = hook.get("data", {})
+                outcome = payload.get("result") or payload.get("error")
+                print(f"  attempt {attempt}: anyway={outcome} unpaid={unpaid} standing={standing}")
                 if unpaid > 0:
                     got = True
                     break

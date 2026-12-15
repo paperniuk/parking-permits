@@ -278,6 +278,7 @@ async function doAction(path, body) {
   busy = true;
   const { status, data } = await api(path, body);
   busy = false;
+  window.__lastAction = { status, data };  // debug hook for shots.py
   if (data.sql) showSql(data.sql);
   if (path === "/api/buy") armed = false;
   if (!data.ok) {
