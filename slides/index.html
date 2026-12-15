@@ -144,14 +144,18 @@
   <p>Owner to vehicle is one-to-many; permit to zone is many-to-many.</p>
 </section>
 
-<section>
+<section class="sets">
+  <style>
+    .sets .pair p { margin-top: 18px; font-size: 58px; }
+    .sets .pair small { font-size: 40px; }
+  </style>
   <div class="pair">
-    <div><h2>Entity sets</h2><p>Owner<br>Vehicle<br>Zone<br>Violation</p></div>
-    <div><h2>Relationship sets</h2><p>Owner — Vehicle<br><small>one-to-many</small></p><p>Vehicle — Violation<br><small>one-to-many</small></p><p>Zone — Violation<br><small>one-to-many</small></p><p>Permit: Vehicle — Zone<br><small>many-to-many</small></p></div>
+    <div><h2>Entity sets</h2><p>Owner<br>Vehicle<br>Permit<br>Zone<br>Violation</p></div>
+    <div><h2>Relationship sets</h2><p>Owner — Vehicle<br><small>owns · one-to-many</small></p><p>Vehicle — Permit<br><small>has_permit · one-to-many</small></p><p>Permit — Zone<br><small>valid_for · many-to-many</small></p><p>Vehicle — Violation<br><small>receives · one-to-many</small></p><p>Zone — Violation<br><small>occurs_in · one-to-many</small></p></div>
   </div>
 </section>
 
-<section><h2>One design choice</h2><h1>A permit links one vehicle to one zone</h1><p>One car can use many zones, and one zone holds many cars</p></section>
+<section><h2>One design choice</h2><h1>One permit can cover several zones</h1><p>So permit_zone links permits and zones, many-to-many</p></section>
 
 <!-- ===== Lo Hung-Chun ===== -->
 
