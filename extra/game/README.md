@@ -11,8 +11,10 @@ just ran. See `SPEC.md` for the full spec.
 |---|---|
 | `server.py` | The whole server. Python 3 standard library only. |
 | `game.sql` | Game tables (`player`, `parked`, `sql_log`) and the `active_permits` view. Runs after the schema and the data. |
-| `static/` | The two screens, the stylesheet, and the vendored QR library (MIT, see `qrcode.LICENSE.txt`). |
+| `static/` | The two screens, the stylesheet, the top-down car sprites (`sprites.js`, in the style of `slides/img/lot.svg`), and the vendored QR library (MIT, see `qrcode.LICENSE.txt`). |
 | `loadtest.py` | The 60-player load test. |
+| `shots.py` | Takes the screenshots in `shots/` with headless Chrome over CDP. |
+| `shots/` | `screen-30.png` (the projector with about 36 cars parked) and the four phone states: green gate, red gate, ticket, paid. |
 
 The six course tables stay untouched. `game.db` is created next to the server
 and is git-ignored by the `*.db` rule.
@@ -59,6 +61,14 @@ run, so every run starts the same.
 6. After every action the phone shows the SQL that ran. The projector polls
    one JSON endpoint once a second. One action per player every 2 seconds.
 
+The projector draws the three zones as top-down lots: asphalt, painted bays,
+a gate with a barrier. Cars stand in their real colour from `vehicle.color`,
+motorcycles in the bike bays, plates on the cars. A car that parks drives
+through the gate into a free bay; a car turned away backs out under a red
+flash; a caught car gets a ticket and a red outline while the fine is unpaid.
+The phone shows your own car at the gate, the barrier, the reason on a sign
+and the paper ticket. `prefers-reduced-motion` is respected on both screens.
+
 ## Hidden rollback demo
 
 Tap the title "Find a spot" five times: a red `rollback demo` badge appears.
@@ -90,6 +100,15 @@ behind an HTTPS reverse proxy; the proxy needs:
 - Nothing else: no WebSockets, no sticky sessions, no shared database. It is
   plain HTTP with JSON polling, and `game.db` must stay on the local disk
   (SQLite in WAL mode does not like network shares).
+
+## Screenshots
+
+    python3 extra/game/shots.py http://localhost:8000
+
+Resets the database, parks about 36 cars, then writes `shots/screen-30.png`
+(1920×1080) and the phone states `play-green.png`, `play-red.png`,
+`play-ticket.png`, `play-paid.png` (390×844) with headless Chrome over CDP.
+The server needs `ADMIN_TOKEN=testtoken` running for the reset.
 
 ## Load test
 
