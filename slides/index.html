@@ -40,6 +40,96 @@
   </div>
 </section>
 
+<section>
+  <h2>The usual way</h2>
+  <h1 class="mid">One person, one step</h1>
+  <svg class="org" viewBox="0 0 1680 200">
+    <defs>
+      <marker id="b" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M1 1L9 5L1 9z" fill="#63a9ff"/>
+    </marker>
+      <marker id="g" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M1 1L9 5L1 9z" fill="#4fd68a"/>
+    </marker>
+</defs>
+    <g class="ok"><rect class="card " x="0" y="10" width="280" height="180" rx="24"/>
+    <text class="name" x="140.0" y="92">Designer</text>
+    <text class="work" x="140.0" y="144">done</text>
+    </g>
+    <path class="line" d="M288 100h52" marker-end="url(#b)"/>
+    <g class="ok"><rect class="card " x="350" y="10" width="280" height="180" rx="24"/>
+    <text class="name" x="490.0" y="92">Table builder</text>
+    <text class="work" x="490.0" y="144">done</text>
+    </g>
+    <path class="line" d="M638 100h52" marker-end="url(#b)"/>
+    <g class="bad"><rect class="card " x="700" y="10" width="280" height="180" rx="24"/>
+    <text class="name" x="840.0" y="92">Query writer</text>
+    <text class="work" x="840.0" y="144">stuck</text>
+    </g>
+    <path class="line cut" d="M988 100h52" />
+    <path class="cross" d="M1002.0 87l26 26m0 -26l-26 26"/>
+    <g class="off"><rect class="card " x="1050" y="10" width="280" height="180" rx="24"/>
+    <text class="name" x="1190.0" y="92">Programmer</text>
+    <text class="work" x="1190.0" y="144">waits</text>
+    </g>
+    <path class="line cut" d="M1338 100h52" />
+    <path class="cross" d="M1352.0 87l26 26m0 -26l-26 26"/>
+    <g class="off"><rect class="card " x="1400" y="10" width="280" height="180" rx="24"/>
+    <text class="name" x="1540.0" y="92">Presenter</text>
+    <text class="work" x="1540.0" y="144">waits</text>
+    </g>
+    
+  </svg>
+  <p>One person gets stuck, and the rest wait</p>
+</section>
+
+<section class="ours">
+  <h2>Our way</h2>
+  <h1 class="mid">Two groups, always a backup</h1>
+  <svg class="org" viewBox="0 0 1680 624">
+    <defs>
+      <marker id="b2" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M1 1L9 5L1 9z" fill="#63a9ff"/>
+    </marker>
+      <marker id="g2" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M1 1L9 5L1 9z" fill="#4fd68a"/>
+    </marker>
+</defs>
+    <rect class="card top" x="500" y="2" width="680" height="140" rx="28"/>
+    <text class="boss" x="840" y="62">Erik</text>
+    <text class="work" x="840" y="114">coordinator: plan, reviews, merges</text>
+    <path class="line" d="M840 142v26q0 20 -20 20H520q-20 0 -20 20v12" marker-end="url(#b2)"/>
+    <path class="line" d="M840 142v26q0 20 20 20H1340q20 0 20 20v12" marker-end="url(#b2)"/>
+    <rect class="group" x="0" y="226" width="1000" height="394" rx="32"/>
+    <rect class="group" x="1040" y="226" width="640" height="394" rx="32"/>
+    <text class="head" x="40" y="290">Design, tables, slides</text>
+    <text class="head" x="1080" y="290">Queries, Python</text>
+    <rect class="card " x="36" y="340" width="268" height="170" rx="24"/>
+    <text class="name" x="170.0" y="422">Carlene</text>
+    <text class="work" x="170.0" y="474">diagram, BCNF</text>
+    <rect class="pill" x="118.0" y="314" width="104" height="50" rx="25"/>
+    <text class="lead" x="170.0" y="351">lead</text>
+    <rect class="card " x="366" y="340" width="268" height="170" rx="24"/>
+    <text class="name" x="500.0" y="422">Hung-Chun</text>
+    <text class="work" x="500.0" y="474">tables, slides</text>
+    <rect class="card " x="696" y="340" width="268" height="170" rx="24"/>
+    <text class="name" x="830.0" y="422">Musa</text>
+    <text class="work" x="830.0" y="474">data, testing</text>
+    <rect class="card " x="1076" y="340" width="253" height="170" rx="24"/>
+    <text class="name" x="1202.5" y="422">Erik</text>
+    <text class="work" x="1202.5" y="474">queries, PDF</text>
+    <rect class="pill" x="1150.5" y="314" width="104" height="50" rx="25"/>
+    <text class="lead" x="1202.5" y="351">lead</text>
+    <rect class="card " x="1391" y="340" width="253" height="170" rx="24"/>
+    <text class="name" x="1517.5" y="422">Lovenson</text>
+    <text class="work" x="1517.5" y="474">Python, bonus</text>
+    <path class="back" d="M310 425.0h46" marker-end="url(#g2)"/>
+    <path class="back" d="M640 425.0h46" marker-end="url(#g2)"/>
+    <path class="back" d="M1335 425.0h46" marker-end="url(#g2)"/>
+    <path class="back" d="M830.0 510v42q0 24 -24 24H194.0q-24 0 -24 -24v-30" marker-end="url(#g2)"/>
+    <text class="note" x="500.0" y="562">backup</text>
+    <path class="back" d="M1517.5 510v42q0 24 -24 24H1226.5q-24 0 -24 -24v-30" marker-end="url(#g2)"/>
+    <text class="note" x="1360.0" y="562">backup</text>
+    
+  </svg>
+</section>
+
 <section><h2>Who uses it?</h2><h1>Students, staff and campus guards</h1></section>
 
 <section><h2>What does it keep?</h2><h1>Owners, vehicles, zones, permits, violations</h1></section>
@@ -49,9 +139,9 @@
 <!-- ===== Carlene ===== -->
 
 <!-- With the picture: <section class="white"><img src="../docs/er.png" alt="E-R diagram"></section> -->
-<section class="white"><h2>E-R Diagram</h2>
-  <h1 class="todo">[Paste your E-R diagram here]</h1>
-  <p class="todo">Show: entity sets, relationship sets, attributes, primary keys underlined, cardinality (1-to-many, many-to-many)</p>
+<section class="white">
+  <img src="../docs/er.png" alt="Parking Permits E-R diagram">
+  <p>Owner to vehicle is one-to-many; permit to zone is many-to-many.</p>
 </section>
 
 <section>
@@ -66,54 +156,59 @@
 <!-- ===== Lo Hung-Chun ===== -->
 
 <section>
+  <style>
+    table.keys { font-size: 40px; }
+    table.keys th, table.keys td { padding: 6px 14px; }
+  </style>
   <h2>Tables, Keys and Why BCNF</h2>
   <table class="keys">
     <tr><th>Table</th><th>Primary key</th><th>Foreign keys</th><th>Why it is in BCNF</th></tr>
-    <tr><td>owners</td><td class="todo">[key]</td><td class="todo">[key → table]</td><td class="todo">[one sentence]</td></tr>
-    <tr><td>vehicles</td><td class="todo">[key]</td><td class="todo">[key → table]</td><td class="todo">[one sentence]</td></tr>
-    <tr><td>zones</td><td class="todo">[key]</td><td class="todo">[key → table]</td><td class="todo">[one sentence]</td></tr>
-    <tr><td>permits</td><td class="todo">[key]</td><td class="todo">[key → table]</td><td class="todo">[one sentence]</td></tr>
-    <tr><td>violations</td><td class="todo">[key]</td><td class="todo">[key → table]</td><td class="todo">[one sentence]</td></tr>
+    <tr><td>owner</td><td>owner_id</td><td>none</td><td>Every column depends only on owner_id</td></tr>
+    <tr><td>zone</td><td>zone_id</td><td>none</td><td>Every column depends only on zone_id</td></tr>
+    <tr><td>vehicle</td><td>plate_number</td><td>owner_id → owner</td><td>Every column depends only on plate_number</td></tr>
+    <tr><td>permit</td><td>permit_id</td><td>plate_number → vehicle</td><td>Every column depends only on permit_id</td></tr>
+    <tr><td>permit_zone</td><td>permit_id, zone_id</td><td>permit_id → permit, zone_id → zone</td><td>Only key columns, nothing else depends on them</td></tr>
+    <tr><td>violation</td><td>violation_id</td><td>plate_number → vehicle, zone_id → zone</td><td>Every column depends only on violation_id</td></tr>
   </table>
 </section>
 
-<section><h2>One constraint (check or unique)</h2><pre class="todo">[check (…) or unique (…)]</pre></section>
+<section><h2>One constraint (check or unique)</h2><pre>check (end_date &gt;= start_date)</pre><p>In the permit table: a permit cannot end before it starts</p></section>
 
-<section><h2>Rows inserted</h2><h1 class="todo">[0] owners, [0] vehicles, [0] permits</h1></section>
-
+<section><h2>Rows inserted</h2><h1>10 owners, 11 vehicles, 10 permits</h1><p>55 rows in 6 tables</p></section>
 <!-- ===== Erik ===== -->
 
-<section><h2>Query 1</h2><h1>Which cars may park in Zone A today?</h1></section>
+<section><h2>Query 1</h2><h1>Which cars may park in Building 7 today?</h1></section>
 
-<section><h2>SQL</h2><pre class="todo">select …
-from …  join …  on …
-where …;</pre></section>
+<section><h2>SQL</h2><pre>select distinct v.plate_number, o.first_name, o.last_name
+from permit p
+join vehicle v on p.plate_number = v.plate_number
+join owner o on v.owner_id = o.owner_id
+join permit_zone pz on p.permit_id = pz.permit_id
+join zone z on pz.zone_id = z.zone_id
+where z.zone_name = 'Building 7 Underground Parking'
+  and p.status = 'active'
+  and current_date between p.start_date and p.end_date
+order by v.plate_number;</pre></section>
 
 <!-- <u> draws a number plate. <td class="yes"> is green, <td class="no"> is red -->
 <section>
   <h2>Result</h2>
-  <table class="result todo">
-    <tr><td><u>TST-0001</u></td><td>value</td><td class="yes">value</td></tr>
-    <tr><td><u>TST-0002</u></td><td>value</td><td class="yes">value</td></tr>
-    <tr><td><u>TST-0003</u></td><td>value</td><td class="no">value</td></tr>
-  </table>
-  <div class="said"><h2>What the result tells us</h2><p class="todo">[one sentence]</p></div>
+  <img src="../docs/screenshots/q1.png" alt="Query 1 result">
+  <div class="said"><h2>What the result tells us</h2><p>Only two cars may park in Building 7 today.</p></div>
 </section>
 
 <section><h2>Query 2</h2><h1>Which zone has the most violations?</h1></section>
 
-<section><h2>SQL</h2><pre class="todo">select …, count(*)
-from …
-group by …;</pre></section>
+<section><h2>SQL</h2><pre>select z.zone_name, count(*) as violation_count
+from violation v
+join zone z on v.zone_id = z.zone_id
+group by z.zone_id, z.zone_name
+order by violation_count desc, z.zone_name;</pre></section>
 
 <section>
   <h2>Result</h2>
-  <table class="result todo">
-    <tr><td>value</td><td>0</td></tr>
-    <tr><td>value</td><td>0</td></tr>
-    <tr><td>value</td><td>0</td></tr>
-  </table>
-  <div class="said"><h2>What the result tells us</h2><p class="todo">[one sentence]</p></div>
+  <img src="../docs/screenshots/q2.png" alt="Query 2 result">
+  <div class="said"><h2>What the result tells us</h2><p>Building 7 has the most violations: 5 out of 10.</p></div>
 </section>
 
 <!-- ===== Lovenson ===== -->
