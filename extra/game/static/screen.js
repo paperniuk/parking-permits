@@ -1,8 +1,8 @@
 "use strict";
 
-/* Find a spot, projector screen. One drone view of the whole facility:
-   the entrance with the gate, the road, and the three lots as one scene.
-   Polls /api/screen once a second and animates what changed. */
+/* Find a spot, projector screen. One drone view of a full parking complex:
+   the entrance and the exit, the road, three lots with aisles, the buildings,
+   the trees and the lamps. Polls /api/screen once a second and animates. */
 
 const $ = (sel) => document.querySelector(sel);
 const stage = $("#stage");
@@ -15,28 +15,25 @@ const { esc, isBike, carSprite, bikeSprite } = window.Sprites;
 const SCENE_W = 1460;
 const SCENE_H = 800;
 const GATE_X = 1190;
-const GATE_Y = 760;
+const GATE_Y = 740;
 const PLAZA_Y = 430;
 
 /* where each lot sits in the scene, and the road a car takes to get there */
 const ZONES = {
   1: {
-    rect: [30, 40, 660, 360],
-    label: [30, 28],
-    count: [690, 28],
-    road: [[GATE_X, 790], [GATE_X, PLAZA_Y], [652, PLAZA_Y], [652, 195]],
+    rect: [60, 76, 640, 324],
+    sign: [80, 217, 660],
+    road: [[GATE_X, 790], [GATE_X, PLAZA_Y], [692, PLAZA_Y], [692, 210]],
   },
   2: {
-    rect: [760, 40, 660, 360],
-    label: [760, 28],
-    count: [1420, 28],
-    road: [[GATE_X, 790], [GATE_X, PLAZA_Y], [730, PLAZA_Y], [730, 195]],
+    rect: [760, 76, 600, 324],
+    sign: [780, 217, 1340],
+    road: [[GATE_X, 790], [GATE_X, PLAZA_Y], [1342, PLAZA_Y], [1342, 210]],
   },
   3: {
-    rect: [30, 480, 1070, 290],
-    label: [30, 468],
-    count: [1100, 468],
-    road: [[GATE_X, 790], [GATE_X, 620], [1040, 620]],
+    rect: [140, 470, 860, 300],
+    sign: [160, 597, 940],
+    road: [[GATE_X, 790], [GATE_X, PLAZA_Y], [975, PLAZA_Y], [975, 590]],
   },
 };
 
@@ -53,14 +50,14 @@ function bayList(zoneId) {
   const bot = [];
   const narrow = [];
   if (zoneId === 1) {
-    for (let i = 0; i < 10; i++) top.push({ x: 68 + i * 58, y: 105, a: 0, w: 56, bike: false });
-    for (let i = 0; i < 10; i++) bot.push({ x: 68 + i * 58, y: 285, a: 180, w: 56, bike: false });
+    for (let i = 0; i < 12; i++) top.push({ x: 94 + i * 50, y: 135, a: 0, w: 48, bike: false });
+    for (let i = 0; i < 12; i++) bot.push({ x: 94 + i * 50, y: 285, a: 180, w: 48, bike: false });
   } else if (zoneId === 2) {
-    for (let i = 0; i < 10; i++) narrow.push({ x: 785 + i * 34, y: 105, a: 0, w: 30, bike: true });
-    for (let i = 0; i < 10; i++) bot.push({ x: 798 + i * 58, y: 285, a: 180, w: 56, bike: false });
+    for (let i = 0; i < 14; i++) narrow.push({ x: 783 + i * 28, y: 135, a: 0, w: 26, bike: true });
+    for (let i = 0; i < 11; i++) bot.push({ x: 794 + i * 50, y: 285, a: 180, w: 48, bike: false });
   } else {
-    for (let i = 0; i < 10; i++) top.push({ x: 90 + i * 104, y: 545, a: 0, w: 100, bike: false });
-    for (let i = 0; i < 10; i++) bot.push({ x: 90 + i * 104, y: 695, a: 180, w: 100, bike: false });
+    for (let i = 0; i < 16; i++) top.push({ x: 174 + i * 50, y: 520, a: 0, w: 48, bike: false });
+    for (let i = 0; i < 16; i++) bot.push({ x: 174 + i * 50, y: 665, a: 180, w: 48, bike: false });
   }
   return { top, bot, narrow, all: narrow.concat(top, bot) };
 }
@@ -76,13 +73,25 @@ function interleave(a, b) {
 }
 
 function bayMarks(zoneId) {
-  const zones = bayList(zoneId);
-  const all = zones.all;
-  return all.map((b) => {
+  const bays = bayList(zoneId).all;
+  return bays.map((b) => {
     const depth = 90;
     return `<rect x="${b.x - b.w / 2}" y="${b.y - depth / 2}" width="${b.w}" height="${depth}"
       fill="none" stroke="#cfd6dc" stroke-opacity="${b.bike ? 0.4 : 0.5}" stroke-width="2.5"/>`;
   }).join("");
+}
+
+function trees(points) {
+  return points.map(([x, y]) => `
+    <circle cx="${x}" cy="${y}" r="17" fill="#16281d"/>
+    <circle cx="${x - 4}" cy="${y - 4}" r="11" fill="#1d3a2c"/>
+    <circle cx="${x - 6}" cy="${y - 6}" r="5" fill="#2c5240"/>`).join("");
+}
+
+function lamps(points) {
+  return points.map(([x, y]) => `
+    <circle cx="${x}" cy="${y}" r="12" fill="#fff3cf" opacity=".10"/>
+    <circle cx="${x}" cy="${y}" r="4" fill="#fff3cf" opacity=".8"/>`).join("");
 }
 
 /* ---------- the one scene ---------- */
@@ -93,39 +102,71 @@ function sceneSvg(zones) {
   const z3 = ZONES[3];
   const rect = (z) => `<rect x="${z.rect[0]}" y="${z.rect[1]}" width="${z.rect[2]}" height="${z.rect[3]}"
     rx="14" fill="#22262b" stroke="#ffffff14"/>`;
-  const label = (z, name) => `<text x="${z.label[0]}" y="${z.label[1]}" font-size="21" font-weight="600"
-    fill="#ffffff">${esc(name)}</text>
-    <text id="count-${z === z1 ? 1 : z === z2 ? 2 : 3}" x="${z.count[0]}" y="${z.count[1]}"
-    font-size="21" font-weight="600" fill="#4fd68a" text-anchor="end"></text>
-    <text id="more-${z === z1 ? 1 : z === z2 ? 2 : 3}" x="${z.rect[0] + z.rect[2] - 12}"
-    y="${z.rect[1] + z.rect[3] - 12}" font-size="16" fill="#b9c4d0" text-anchor="end"
-    style="display:none"></text>`;
+  const walk = (z) => `<rect x="${z.rect[0] - 9}" y="${z.rect[1] - 9}" width="${z.rect[2] + 18}"
+    height="${z.rect[3] + 18}" rx="18" fill="none" stroke="#2f363d" stroke-width="7"/>`;
+  const sign = (zoneId, name) => {
+    const z = ZONES[zoneId];
+    return `<text x="${z.sign[0]}" y="${z.sign[1]}" font-size="20" font-weight="600"
+      fill="#ffffff" opacity=".85">${esc(name)}</text>
+    <text id="count-${zoneId}" x="${z.sign[2]}" y="${z.sign[1]}" font-size="20" font-weight="600"
+      fill="#4fd68a" text-anchor="end"></text>
+    <text id="more-${zoneId}" x="${z.sign[2]}" y="${z.sign[1] + 22}" font-size="15"
+      fill="#b9c4d0" text-anchor="end" style="display:none"></text>`;
+  };
   return `<svg id="scene-svg" viewBox="0 0 ${SCENE_W} ${SCENE_H}" preserveAspectRatio="xMidYMid meet">
     <rect x="0" y="0" width="${SCENE_W}" height="${SCENE_H}" fill="#0b1016"/>
-    <!-- the road: plaza and the entrance -->
+    <!-- grass and trees around the facility -->
+    <rect x="0" y="460" width="26" height="340" fill="#132018"/>
+    <rect x="1370" y="76" width="90" height="324" fill="#132018"/>
+    <rect x="1240" y="470" width="220" height="330" fill="#132018"/>
+    ${trees([[13, 500], [13, 570], [13, 640], [13, 710], [13, 770],
+             [1415, 120], [1415, 200], [1415, 280], [1415, 360],
+             [1290, 520], [1360, 560], [1290, 620], [1370, 660], [1300, 720], [1400, 750]])}
+    <!-- the buildings -->
+    <rect x="60" y="10" width="640" height="52" rx="8" fill="#16202e" stroke="#ffffff22"/>
+    <text x="380" y="42" text-anchor="middle" font-size="22" font-weight="600"
+      fill="#8b98a5" letter-spacing="4">BUILDING 7</text>
+    <rect x="760" y="10" width="600" height="52" rx="8" fill="#16202e" stroke="#ffffff22"/>
+    <text x="1060" y="42" text-anchor="middle" font-size="22" font-weight="600"
+      fill="#8b98a5" letter-spacing="4">MOTORCYCLE SHED</text>
+    <rect x="1010" y="470" width="130" height="300" rx="8" fill="#16202e" stroke="#ffffff22"/>
+    <text x="1075" y="612" text-anchor="middle" font-size="20" font-weight="600"
+      fill="#8b98a5" letter-spacing="3">DORM</text>
+    <text x="1075" y="638" text-anchor="middle" font-size="20" font-weight="600"
+      fill="#8b98a5" letter-spacing="3">3</text>
+    <!-- sidewalks and the lot asphalt, under the roads -->
+    ${walk(z1)}${rect(z1)}
+    ${walk(z2)}${rect(z2)}
+    ${walk(z3)}${rect(z3)}
+    <!-- the roads: plaza, entrance, exit -->
     <rect x="20" y="400" width="1420" height="60" fill="#2a2f35"/>
     <line x1="40" y1="430" x2="1420" y2="430" stroke="#cfd6dc" stroke-opacity=".14" stroke-width="3" stroke-dasharray="16 14"/>
     <rect x="1150" y="460" width="80" height="340" fill="#2a2f35"/>
-    <line x1="1190" y1="480" x2="1190" y2="780" stroke="#cfd6dc" stroke-opacity=".14" stroke-width="3" stroke-dasharray="16 14"/>
+    <line x1="1190" y1="480" x2="1190" y2="700" stroke="#cfd6dc" stroke-opacity=".14" stroke-width="3" stroke-dasharray="16 14"/>
+    <rect x="30" y="460" width="80" height="340" fill="#2a2f35"/>
+    <line x1="70" y1="480" x2="70" y2="700" stroke="#cfd6dc" stroke-opacity=".14" stroke-width="3" stroke-dasharray="16 14"/>
+    <path d="M1190 520 l14 22 h-28 z M1186 542 h8 v34 h-8 z" fill="#cfd6dc" opacity=".35"/>
+    <path d="M70 660 l14 -22 h-28 z M66 604 h8 v34 h-8 z" fill="#cfd6dc" opacity=".35"/>
+    <text x="70" y="760" text-anchor="middle" font-size="16" font-weight="600"
+      fill="#8b98a5" letter-spacing="3">EXIT</text>
+    <rect x="1150" y="716" width="80" height="4" fill="#cfd6dc" opacity=".5"/>
+    <rect x="30" y="716" width="80" height="4" fill="#cfd6dc" opacity=".5"/>
     <!-- the lots, their aisles and the drives into the road -->
-    ${rect(z1)}
-    <rect x="40" y="150" width="640" height="90" fill="#2a2f35"/>
-    <rect x="560" y="240" width="60" height="160" fill="#2a2f35"/>
+    <rect x="70" y="180" width="600" height="60" fill="#2a2f35"/>
+    <rect x="672" y="240" width="40" height="160" fill="#2a2f35"/>
     ${bayMarks(1)}
-    ${rect(z2)}
-    <rect x="770" y="150" width="640" height="90" fill="#2a2f35"/>
-    <rect x="700" y="240" width="60" height="160" fill="#2a2f35"/>
+    <rect x="770" y="180" width="580" height="60" fill="#2a2f35"/>
+    <rect x="1322" y="240" width="40" height="160" fill="#2a2f35"/>
     ${bayMarks(2)}
-    ${rect(z3)}
-    <rect x="40" y="590" width="1060" height="60" fill="#2a2f35"/>
-    <rect x="1100" y="590" width="50" height="60" fill="#2a2f35"/>
+    <rect x="150" y="560" width="800" height="60" fill="#2a2f35"/>
+    <rect x="950" y="460" width="50" height="100" fill="#2a2f35"/>
     ${bayMarks(3)}
-    ${label(z1, "Building 7 Underground Parking")}
-    ${label(z2, "Motorcycle Parking")}
-    ${label(z3, "Dormitory 3 Underground Parking")}
-    <!-- the gate at the entrance -->
-    <rect x="1240" y="712" width="44" height="56" rx="6" fill="#16202e" stroke="#ffffff22"/>
-    <rect x="1247" y="720" width="30" height="14" rx="3" fill="#63a9ff" opacity=".45"/>
+    ${sign(1, "Building 7 Underground Parking")}
+    ${sign(2, "Motorcycle Parking")}
+    ${sign(3, "Dormitory 3 Underground Parking")}
+    <!-- the gates -->
+    <rect x="1240" y="700" width="44" height="56" rx="6" fill="#16202e" stroke="#ffffff22"/>
+    <rect x="1247" y="708" width="30" height="14" rx="3" fill="#63a9ff" opacity=".45"/>
     <circle cx="${GATE_X - 40}" cy="${GATE_Y}" r="7" fill="#16202e" stroke="#63a9ff"/>
     <g transform="translate(${GATE_X - 40} ${GATE_Y})"><g class="arm">
       <rect x="0" y="-3" width="80" height="6" rx="3" fill="#e9ecee"/>
@@ -133,6 +174,14 @@ function sceneSvg(zones) {
       <rect x="36" y="-3" width="12" height="6" fill="#ff6b5e"/>
       <rect x="60" y="-3" width="12" height="6" fill="#ff6b5e"/>
     </g></g>
+    <circle cx="30" cy="${GATE_Y}" r="7" fill="#16202e" stroke="#63a9ff"/>
+    <g transform="translate(30 ${GATE_Y})"><g class="arm">
+      <rect x="0" y="-3" width="80" height="6" rx="3" fill="#e9ecee"/>
+      <rect x="12" y="-3" width="12" height="6" fill="#ff6b5e"/>
+      <rect x="36" y="-3" width="12" height="6" fill="#ff6b5e"/>
+      <rect x="60" y="-3" width="12" height="6" fill="#ff6b5e"/>
+    </g></g>
+    ${lamps([[200, 393], [520, 393], [860, 393], [1300, 393], [200, 467], [520, 467], [860, 467], [1145, 560], [1145, 660]])}
     <rect class="flash" x="0" y="0" width="${SCENE_W}" height="${SCENE_H}" fill="#ff6b5e"/>
     <g class="cars"></g>
     <g class="fx"></g>
@@ -221,7 +270,7 @@ function roadFrames(zoneId, bay) {
   road.forEach((point, index) => {
     frames.push({ x: point[0], y: point[1], a: 0, o: (index + 1) / (steps - 1) });
   });
-  frames.push({ x: bay.x, y: aisleY, a: 0, o: (steps - 1) / (steps - 1) - 0.15 });
+  frames.push({ x: bay.x, y: aisleY, a: 0, o: 0.85 });
   frames.push({ x: bay.x, y: bay.y, a: bay.a, o: 1 });
   return frames;
 }
@@ -284,12 +333,12 @@ function handleGateEvent(ev) {
     const cars = lotsEl.querySelector(".cars");
     const node = makeCarNode({ color: ev.color, model: ev.model, unpaid: false }, 0.4);
     cars.appendChild(node);
-    applyCar(node, { x: GATE_X, y: 740, a: 0 });
+    applyCar(node, { x: GATE_X, y: GATE_Y - 20, a: 0 });
     flashRed();
     node.style.transition = "opacity 0.9s ease";
     setTimeout(() => { node.style.opacity = "0"; }, 16);
     tweenCar(node, [
-      { x: GATE_X, y: 740, a: 0, o: 0 },
+      { x: GATE_X, y: GATE_Y - 20, a: 0, o: 0 },
       { x: GATE_X, y: 830, a: 0, o: 1 },
     ], 900, () => node.remove());
     return;
