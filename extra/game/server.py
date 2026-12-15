@@ -117,6 +117,7 @@ Q_INSERT_VIOLATION = (
 Q_INSERT_PERMIT = "INSERT INTO permit (start_date, end_date, status, plate_number) VALUES (?, ?, ?, ?)"
 Q_INSERT_PERMIT_ZONE = "INSERT INTO permit_zone (permit_id, zone_id) VALUES (?, ?)"
 Q_TODAY = "SELECT CURRENT_DATE AS d"
+Q_VEHICLE_ONE = "SELECT color, model FROM vehicle WHERE plate_number = ?"
 Q_UNPAID_COUNT = "SELECT COUNT(*) AS n FROM violation WHERE plate_number = ? AND paid = 0"
 Q_PAY_FINES = "UPDATE violation SET paid = 1 WHERE plate_number = ? AND paid = 0"
 Q_LEAVE = "DELETE FROM parked WHERE plate_number = ?"
@@ -139,6 +140,15 @@ Q_MOST_WANTED = (
     "LIMIT 6"
 )
 Q_SCREEN_PARKED = "SELECT zone_id, plate_number FROM parked ORDER BY zone_id, plate_number"
+# For the top-down cars on the projector: colour, make, model and whether an
+# unpaid fine still stands. Additive: the screen draws from this.
+Q_PARKED_CARS = (
+    "SELECT p.plate_number, p.zone_id, v.color, v.make, v.model, "
+    "EXISTS(SELECT 1 FROM violation vl WHERE vl.plate_number = p.plate_number "
+    "AND vl.paid = 0) AS unpaid "
+    "FROM parked p JOIN vehicle v ON v.plate_number = p.plate_number "
+    "ORDER BY p.plate_number"
+)
 Q_TICKER = "SELECT ran_at, sql_text, params, outcome FROM sql_log ORDER BY log_id DESC LIMIT 6"
 Q_PLAYER_COUNT = "SELECT COUNT(*) AS n FROM player WHERE plate_number IS NOT NULL"
 
@@ -154,6 +164,33 @@ WRITE_LOCK = threading.Lock()
 RESET_FLAG = {"on": False}
 _rate_lock = threading.Lock()
 _last_action = {}
+
+# Recent gate moves, so the projector can animate a car being turned away or
+# getting a ticket. In memory only; the ring keeps the last 30.
+GATE_LOCK = threading.Lock()
+GATE_EVENTS = []
+_gate_event_id = 0
+
+
+def push_gate_event(plate, zone_id, result, color, model):
+    global _gate_event_id
+    with GATE_LOCK:
+        _gate_event_id += 1
+        GATE_EVENTS.append({
+            "id": _gate_event_id,
+            "plate_number": plate,
+            "zone_id": zone_id,
+            "result": result,
+            "color": color,
+            "model": model,
+            "at": time.time(),
+        })
+        del GATE_EVENTS[:-30]
+
+
+def gate_events_snapshot():
+    with GATE_LOCK:
+        return [dict(event) for event in GATE_EVENTS]
 
 
 class ApiError(Exception):
@@ -481,6 +518,18 @@ class GameHandler(BaseHTTPRequestHandler):
             })
         self._json({
             "zones": zones,
+            "parked_cars": [
+                {
+                    "plate_number": row["plate_number"],
+                    "zone_id": row["zone_id"],
+                    "color": row["color"],
+                    "make": row["make"],
+                    "model": row["model"],
+                    "unpaid": bool(row["unpaid"]),
+                }
+                for row in conn.execute(Q_PARKED_CARS)
+            ],
+            "gate_events": gate_events_snapshot(),
             "violations_by_zone": [dict(row) for row in conn.execute(Q_VIOLATIONS_BY_ZONE)],
             "most_wanted": [
                 {
@@ -596,6 +645,7 @@ class GameHandler(BaseHTTPRequestHandler):
         zone = conn.execute(Q_ZONE_ONE, (zone_id,)).fetchone()
         if zone is None:
             raise ApiError("Pick a zone.", 400)
+        veh = conn.execute(Q_VEHICLE_ONE, (plate,)).fetchone()
         parked = conn.execute(Q_PARKED, (plate,)).fetchone()
         if parked is not None:
             raise ApiError(f"You are already parked in {parked['zone_name']}. Leave first.", 409)
@@ -615,6 +665,7 @@ class GameHandler(BaseHTTPRequestHandler):
                 except Exception:
                     safe_rollback(conn)
                     raise
+            push_gate_event(plate, zone_id, "green", veh["color"], veh["model"])
             return {"ok": True, "result": "green", "zone_name": zone["zone_name"], "sql": sql}
 
         reason = conn.execute(Q_PARK_REASON, (plate,)).fetchone()["reason"]
@@ -622,6 +673,7 @@ class GameHandler(BaseHTTPRequestHandler):
         log_stmt(conn, Q_PARK_REASON, (plate,), "ok")
 
         if not anyway:
+            push_gate_event(plate, zone_id, "red", veh["color"], veh["model"])
             return {
                 "ok": True,
                 "result": "red",
@@ -662,7 +714,9 @@ class GameHandler(BaseHTTPRequestHandler):
                 raise
 
         if caught:
+            push_gate_event(plate, zone_id, "caught", veh["color"], veh["model"])
             return {"ok": True, "result": "caught", "ticket": ticket, "zone_name": zone["zone_name"], "sql": sql}
+        push_gate_event(plate, zone_id, "free", veh["color"], veh["model"])
         return {"ok": True, "result": "free", "zone_name": zone["zone_name"], "sql": sql}
 
     def _park_insert(self, conn, plate, zone_id):
