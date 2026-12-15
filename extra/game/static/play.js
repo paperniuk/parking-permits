@@ -26,6 +26,7 @@ const IN_Y = 62;
 const CAR_X = 177;
 
 let S = null;            // last state from /api/me
+let SC = null;           // last state from /api/screen, for the mini map
 let screen = "home";     // home | lot | register | car
 let lastResult = null;   // last park result, for the sign and the ticket
 let reg = { make: null, model: null, color: null, owner_id: null };
@@ -260,7 +261,9 @@ async function choreograph(r) {
 }
 
 async function refresh() {
-  const { status, data } = await api("/api/me");
+  const [meRes, screenRes] = await Promise.all([api("/api/me"), api("/api/screen")]);
+  if (screenRes.data && !screenRes.data.error) SC = screenRes.data;
+  const { status, data } = meRes;
   if (data.error) {
     if (status === 503) setTimeout(refresh, 1500);
     else toast(data.error);
@@ -459,6 +462,9 @@ function renderCar() {
     viewEl.appendChild(stop);
   }
 
+  viewEl.appendChild(el("h2", "section", "The lots"));
+  renderLots();
+
   viewEl.appendChild(el("h2", "section", "Other moves"));
   if (!buyPanel) {
     viewEl.appendChild(button("Buy a permit", "For a zone of your choice", () => {
@@ -485,6 +491,33 @@ function renderCar() {
       render();
     });
     viewEl.appendChild(again);
+  }
+}
+
+function shortZone(name) {
+  return name.split(" ").slice(0, 2).join(" ");
+}
+
+/* the mini map: three lots as strips of bays, so you see where to park */
+function renderLots() {
+  if (!SC || !SC.zones) return;
+  for (const zone of SC.zones) {
+    const parked = zone.cars.length;
+    const mine = S.parked && S.parked.zone_id === zone.zone_id;
+    const row = el("div", "lot-row" + (mine ? " mine" : ""));
+    const line = el("div", "lot-line");
+    line.appendChild(el("span", "lot-name", shortZone(zone.zone_name)));
+    line.appendChild(el("span", "lot-free", (zone.capacity - parked) + " free"));
+    row.appendChild(line);
+    const ticks = el("div", "lot-ticks");
+    const filled = Math.min(parked, 20);
+    for (let i = 0; i < 20; i++) {
+      ticks.appendChild(el("span", "tick" + (i < filled ? " filled" : "")));
+    }
+    if (parked > 20) ticks.appendChild(el("span", "tick-more", "+" + (parked - 20)));
+    row.appendChild(ticks);
+    if (mine) row.appendChild(el("div", "lot-mine", "your car is here"));
+    viewEl.appendChild(row);
   }
 }
 

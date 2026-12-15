@@ -216,6 +216,24 @@ h2.section {
   background: #16202e;
 }
 
+/* the mini map of the three lots */
+.lot-row {
+  margin-top: 10px;
+  padding: 10px 12px;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+}
+.lot-row.mine { border-color: var(--green); }
+.lot-line { display: flex; justify-content: space-between; gap: 10px; font-size: 15px; }
+.lot-name { font-weight: 600; }
+.lot-free { color: var(--green); font-variant-numeric: tabular-nums; }
+.lot-ticks { display: flex; gap: 3px; margin-top: 8px; align-items: center; }
+.lot-ticks .tick { flex: 1; height: 12px; border-radius: 2px; background: #16202e; border: 1px solid #ffffff26; }
+.lot-ticks .tick.filled { background: #8b98a5; border-color: #8b98a5; }
+.lot-ticks .tick-more { font-size: 12px; color: var(--soft); }
+.lot-mine { margin-top: 6px; font-size: 13px; color: var(--green); }
+
 /* SQL that ran */
 .sqlbox { margin-top: 22px; }
 .sqlbox h2 {

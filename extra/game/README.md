@@ -69,7 +69,8 @@ from `vehicle.color`, motorcycles in the bike bays, plates on the cars. A car
 that parks drives in through the gate into a free bay; a car turned away backs
 out under a red flash; a caught car gets a ticket and a red outline while the
 fine is unpaid. The phone shows your own car at the gate, the barrier, the
-reason on a sign and the paper ticket. `prefers-reduced-motion` is respected
+reason on a sign, the paper ticket, and a mini map of the three lots with the
+free spots, so you see where to park. `prefers-reduced-motion` is respected
 on both screens.
 
 ## Hidden rollback demo
