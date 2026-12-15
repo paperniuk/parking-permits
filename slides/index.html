@@ -40,6 +40,96 @@
   </div>
 </section>
 
+<section>
+  <h2>The usual way</h2>
+  <h1 class="mid">One person, one step</h1>
+  <svg class="org" viewBox="0 0 1680 200">
+    <defs>
+      <marker id="b" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M1 1L9 5L1 9z" fill="#63a9ff"/>
+    </marker>
+      <marker id="g" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M1 1L9 5L1 9z" fill="#4fd68a"/>
+    </marker>
+</defs>
+    <g class="ok"><rect class="card " x="0" y="10" width="280" height="180" rx="24"/>
+    <text class="name" x="140.0" y="92">Designer</text>
+    <text class="work" x="140.0" y="144">done</text>
+    </g>
+    <path class="line" d="M288 100h52" marker-end="url(#b)"/>
+    <g class="ok"><rect class="card " x="350" y="10" width="280" height="180" rx="24"/>
+    <text class="name" x="490.0" y="92">Table builder</text>
+    <text class="work" x="490.0" y="144">done</text>
+    </g>
+    <path class="line" d="M638 100h52" marker-end="url(#b)"/>
+    <g class="bad"><rect class="card " x="700" y="10" width="280" height="180" rx="24"/>
+    <text class="name" x="840.0" y="92">Query writer</text>
+    <text class="work" x="840.0" y="144">stuck</text>
+    </g>
+    <path class="line cut" d="M988 100h52" />
+    <path class="cross" d="M1002.0 87l26 26m0 -26l-26 26"/>
+    <g class="off"><rect class="card " x="1050" y="10" width="280" height="180" rx="24"/>
+    <text class="name" x="1190.0" y="92">Programmer</text>
+    <text class="work" x="1190.0" y="144">waits</text>
+    </g>
+    <path class="line cut" d="M1338 100h52" />
+    <path class="cross" d="M1352.0 87l26 26m0 -26l-26 26"/>
+    <g class="off"><rect class="card " x="1400" y="10" width="280" height="180" rx="24"/>
+    <text class="name" x="1540.0" y="92">Presenter</text>
+    <text class="work" x="1540.0" y="144">waits</text>
+    </g>
+    
+  </svg>
+  <p>One person gets stuck, and the rest wait</p>
+</section>
+
+<section class="ours">
+  <h2>Our way</h2>
+  <h1 class="mid">Two groups, always a backup</h1>
+  <svg class="org" viewBox="0 0 1680 624">
+    <defs>
+      <marker id="b2" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M1 1L9 5L1 9z" fill="#63a9ff"/>
+    </marker>
+      <marker id="g2" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M1 1L9 5L1 9z" fill="#4fd68a"/>
+    </marker>
+</defs>
+    <rect class="card top" x="500" y="2" width="680" height="140" rx="28"/>
+    <text class="boss" x="840" y="62">Erik</text>
+    <text class="work" x="840" y="114">coordinator: plan, reviews, merges</text>
+    <path class="line" d="M840 142v26q0 20 -20 20H520q-20 0 -20 20v12" marker-end="url(#b2)"/>
+    <path class="line" d="M840 142v26q0 20 20 20H1340q20 0 20 20v12" marker-end="url(#b2)"/>
+    <rect class="group" x="0" y="226" width="1000" height="394" rx="32"/>
+    <rect class="group" x="1040" y="226" width="640" height="394" rx="32"/>
+    <text class="head" x="40" y="290">Design, tables, slides</text>
+    <text class="head" x="1080" y="290">Queries, Python</text>
+    <rect class="card " x="36" y="340" width="268" height="170" rx="24"/>
+    <text class="name" x="170.0" y="422">Carlene</text>
+    <text class="work" x="170.0" y="474">diagram, BCNF</text>
+    <rect class="pill" x="118.0" y="314" width="104" height="50" rx="25"/>
+    <text class="lead" x="170.0" y="351">lead</text>
+    <rect class="card " x="366" y="340" width="268" height="170" rx="24"/>
+    <text class="name" x="500.0" y="422">Hung-Chun</text>
+    <text class="work" x="500.0" y="474">tables, slides</text>
+    <rect class="card " x="696" y="340" width="268" height="170" rx="24"/>
+    <text class="name" x="830.0" y="422">Musa</text>
+    <text class="work" x="830.0" y="474">data, testing</text>
+    <rect class="card " x="1076" y="340" width="253" height="170" rx="24"/>
+    <text class="name" x="1202.5" y="422">Erik</text>
+    <text class="work" x="1202.5" y="474">queries, PDF</text>
+    <rect class="pill" x="1150.5" y="314" width="104" height="50" rx="25"/>
+    <text class="lead" x="1202.5" y="351">lead</text>
+    <rect class="card " x="1391" y="340" width="253" height="170" rx="24"/>
+    <text class="name" x="1517.5" y="422">Lovenson</text>
+    <text class="work" x="1517.5" y="474">Python, bonus</text>
+    <path class="back" d="M310 425.0h46" marker-end="url(#g2)"/>
+    <path class="back" d="M640 425.0h46" marker-end="url(#g2)"/>
+    <path class="back" d="M1335 425.0h46" marker-end="url(#g2)"/>
+    <path class="back" d="M830.0 510v42q0 24 -24 24H194.0q-24 0 -24 -24v-30" marker-end="url(#g2)"/>
+    <text class="note" x="500.0" y="562">backup</text>
+    <path class="back" d="M1517.5 510v42q0 24 -24 24H1226.5q-24 0 -24 -24v-30" marker-end="url(#g2)"/>
+    <text class="note" x="1360.0" y="562">backup</text>
+    
+  </svg>
+</section>
+
 <section><h2>Who uses it?</h2><h1>Students, staff and campus guards</h1></section>
 
 <section><h2>What does it keep?</h2><h1>Owners, vehicles, zones, permits, violations</h1></section>

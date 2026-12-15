@@ -144,3 +144,28 @@ u {
   .live section, .ready section { position: relative; top: 0; left: 0; transform: none; opacity: 1; visibility: visible; transition: none; }
   * { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
 }
+
+/* How we split the work */
+h2 + h1.mid { font-size: 100px; }
+.ours { gap: 34px; padding: 70px 120px; }
+.org { flex: none; width: 1680px; overflow: visible; font-family: var(--text); text-anchor: middle; }
+.org .line, .org .back, .org .cross { fill: none; }
+.org .card { fill: #16212e; stroke: #ffffff30; stroke-width: 2; }
+.org .top { fill: #1762cf; stroke: #63a9ff; }
+.org .top ~ .boss + .work { fill: #dcebff; }
+.org .group { fill: #0006; stroke: #ffffff1c; stroke-width: 2; }
+.org .name, .org .boss { font-size: 42px; font-weight: 600; fill: #fff; }
+.org .boss { font-size: 52px; }
+.org .work, .org .note { font-size: 36px; fill: var(--soft); }
+.org .head { font-size: 42px; font-weight: 500; fill: #63a9ff; text-anchor: start; }
+.org .pill { fill: #1762cf; }
+.org .lead { font-size: 36px; fill: #fff; }
+.org .line { stroke: #63a9ff; stroke-width: 5; }
+.org .back { stroke: #4fd68a; stroke-width: 4; stroke-dasharray: 12 9; }
+.org .note { fill: #4fd68a; }
+.org .ok .work { fill: #4fd68a; }
+.org .bad .card { fill: #3a1a1c; stroke: #ff6b5e; stroke-width: 4; }
+.org .bad .work { fill: #ff6b5e; }
+.org .cross { stroke: #ff6b5e; stroke-width: 6; }
+.org .cut { stroke: #ffffff30; }
+.org .off { opacity: 0.45; }
