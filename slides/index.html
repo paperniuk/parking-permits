@@ -237,11 +237,12 @@ rollback;</pre>
 </section>
 
 <section>
-  <h2>Bonus — Index: find the permits of one zone</h2>
-  <pre class="todo">create index … on … (…);</pre>
+  <h2>Bonus — Index: find the permits of one car</h2>
+  <pre>create index idx_permit_plate_number
+on permit (plate_number);</pre>
   <div class="pair">
     <div><h2>Before</h2><p>SCAN<br><small>reads the whole table</small></p></div>
-    <div><h2>After</h2><p>SEARCH<br><small>goes straight to the zone</small></p></div>
+    <div><h2>After</h2><p>SEARCH<br><small>goes straight to the car</small></p></div>
   </div>
 </section>
 
