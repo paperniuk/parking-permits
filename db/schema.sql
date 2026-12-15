@@ -43,6 +43,8 @@ CREATE TABLE permit (
     FOREIGN KEY (plate_number) REFERENCES vehicle(plate_number)
 );
 
+CREATE INDEX idx_permit_plate_number ON permit(plate_number);
+
 CREATE TABLE permit_zone (
     permit_id INTEGER NOT NULL,
     zone_id   INTEGER NOT NULL,
