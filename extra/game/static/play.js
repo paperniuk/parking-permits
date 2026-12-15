@@ -1,23 +1,45 @@
 "use strict";
 
-/* Find a spot, phone screen. Talks to /api/me and the action endpoints. */
+/* Find a spot, phone screen. Your car stands at the gate; the database and a
+   guard decide. Talks to /api/me and the action endpoints. */
 
 const $ = (sel) => document.querySelector(sel);
 const viewEl = $("#view");
-const bannerEl = $("#banner");
 const sqlEl = $("#sql");
 const toastEl = $("#toast");
 const titleEl = $("#title");
+const sceneEl = $("#scene");
+const sceneCarG = $("#scene-car");
+const sceneNote = $("#scene-note");
+const signEl = $("#sign");
+const ticketEl = $("#ticket");
+const ticketRows = $("#ticket-rows");
+
+const { isBike, carSprite, bikeSprite } = window.Sprites;
+const REDUCED = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+/* where the car stands in the scene */
+const STAND_Y = 205;
+const STOP_Y = 190;
+const IN_X = 280;
+const IN_Y = 62;
+const CAR_X = 177;
 
 let S = null;            // last state from /api/me
 let screen = "home";     // home | lot | register | car
-let lastResult = null;   // last park result, for the gate and the ticket
+let lastResult = null;   // last park result, for the sign and the ticket
 let reg = { make: null, model: null, color: null, owner_id: null };
 let buyPanel = false;
 let armed = false;       // hidden rollback demo: the next purchase fails on purpose
 let busy = false;
+let animating = 0;
+let sceneX = CAR_X;
+let sceneY = STAND_Y;
+let sceneCarKey = "";
 let taps = 0;
 let tapTimer = null;
+
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 function el(tag, cls, text) {
   const node = document.createElement(tag);
@@ -71,6 +93,172 @@ function showSql(list) {
   sqlEl.textContent = list && list.length ? list.join("\n\n") : "Nothing yet.";
 }
 
+/* ---------- the scene at the gate ---------- */
+
+function sceneScale() {
+  return isBike(S.car.model) ? 0.8 : 0.55;
+}
+
+function applySceneCar() {
+  sceneCarG.setAttribute("transform",
+    "translate(" + sceneX + " " + sceneY + ") scale(" + sceneScale() + ")");
+}
+
+function syncSceneCar() {
+  if (!S || !S.car) {
+    sceneEl.hidden = true;
+    sceneCarKey = "";
+    return;
+  }
+  sceneEl.hidden = false;
+  const key = S.car.plate_number + S.car.color + S.car.model;
+  if (key !== sceneCarKey) {
+    sceneCarKey = key;
+    sceneCarG.innerHTML = isBike(S.car.model)
+      ? bikeSprite(S.car.color, S.car.plate_number)
+      : carSprite(S.car.color, S.car.plate_number);
+  }
+  sceneCarG.classList.toggle("unpaid", S.car.unpaid > 0);
+  if (!animating) {
+    sceneX = S.parked ? IN_X : CAR_X;
+    sceneY = S.parked ? IN_Y : STAND_Y;
+    applySceneCar();
+  }
+}
+
+function tweenScene(frames, dur) {
+  return new Promise((resolve) => {
+    if (REDUCED || dur <= 0) {
+      const last = frames[frames.length - 1];
+      sceneX = last.x;
+      sceneY = last.y;
+      applySceneCar();
+      resolve();
+      return;
+    }
+    const start = performance.now();
+    animating++;
+    // timers, not requestAnimationFrame: the headless screenshots depend on it
+    function step() {
+      const t = Math.min(1, (performance.now() - start) / dur);
+      const e = t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+      let i = 0;
+      while (i < frames.length - 2 && e > frames[i + 1].o) i++;
+      const f0 = frames[i];
+      const f1 = frames[i + 1];
+      const span = f1.o - f0.o || 1;
+      const k = Math.min(1, Math.max(0, (e - f0.o) / span));
+      sceneX = f0.x + (f1.x - f0.x) * k;
+      sceneY = f0.y + (f1.y - f0.y) * k;
+      applySceneCar();
+      if (t < 1) setTimeout(step, 16);
+      else { animating--; resolve(); }
+    }
+    setTimeout(step, 16);
+  });
+}
+
+function openGate() {
+  sceneEl.classList.add("open");
+  clearTimeout(openGate.timer);
+  openGate.timer = setTimeout(() => sceneEl.classList.remove("open"), 3000);
+}
+
+function flashScene() {
+  if (REDUCED) return;
+  sceneEl.classList.remove("flash-red");
+  void sceneEl.offsetWidth;
+  sceneEl.classList.add("flash-red");
+}
+
+function note(text, kind) {
+  sceneNote.hidden = !text;
+  sceneNote.className = "scene-note" + (kind ? " " + kind : "");
+  sceneNote.textContent = text || "";
+}
+
+function showSign(reason) {
+  const words = reason.split(" ");
+  let line1 = reason;
+  let line2 = "";
+  if (reason.length > 16) {
+    let cut = 1;
+    let best = Infinity;
+    for (let i = 1; i < words.length; i++) {
+      const head = words.slice(0, i).join(" ").length;
+      const d = Math.abs(head - reason.length / 2);
+      if (d < best) { best = d; cut = i; }
+    }
+    line1 = words.slice(0, cut).join(" ");
+    line2 = words.slice(cut).join(" ");
+  }
+  $("#sign-1").textContent = line1;
+  $("#sign-2").textContent = line2;
+  signEl.style.display = "";
+}
+
+function hideSign() {
+  signEl.style.display = "none";
+}
+
+function fillTicket(t) {
+  ticketRows.textContent = "";
+  const add = (k, v, cls) => {
+    const row = el("div", "row");
+    row.appendChild(el("span", "k", k));
+    row.appendChild(el("span", cls || null, v));
+    ticketRows.appendChild(row);
+  };
+  add("Car", t.plate_number);
+  add("Zone", t.zone_name);
+  add("Reason", t.reason);
+  add("Date", t.date);
+  add("Fine", money(t.fine_amount), "fine");
+  ticketEl.classList.remove("paid");
+}
+
+/* ---------- what happens in the scene after an action ---------- */
+
+async function choreograph(r) {
+  const toGate = [
+    { x: CAR_X, y: STAND_Y, o: 0 },
+    { x: CAR_X, y: 140, o: 0.5 },
+    { x: IN_X, y: IN_Y, o: 1 },
+  ];
+  if (r.result === "green") {
+    openGate();
+    note("Gate open. Parked in " + r.zone_name + ".", "good");
+    await tweenScene(toGate, 900);
+  } else if (r.result === "red") {
+    await tweenScene([
+      { x: CAR_X, y: STAND_Y, o: 0 },
+      { x: CAR_X, y: STOP_Y, o: 1 },
+    ], 450);
+    showSign(r.reason);
+    flashScene();
+    note("The barrier stays down: " + r.reason + ".", "bad");
+    await tweenScene([
+      { x: CAR_X, y: STOP_Y, o: 0 },
+      { x: CAR_X, y: STAND_Y, o: 1 },
+    ], 450);
+  } else if (r.result === "caught") {
+    hideSign();
+    note("The guard is looking…", "wait");
+    await sleep(900);
+    fillTicket(r.ticket);
+    ticketEl.classList.add("up");
+    note("The guard caught you.", "bad");
+    await tweenScene(toGate, 700);
+  } else if (r.result === "free") {
+    hideSign();
+    note("The guard is looking…", "wait");
+    await sleep(900);
+    openGate();
+    await tweenScene(toGate, 900);
+    note("Not caught. This time.", "good");
+  }
+}
+
 async function refresh() {
   const { status, data } = await api("/api/me");
   if (data.error) {
@@ -81,6 +269,7 @@ async function refresh() {
   S = data;
   if (S.car && screen !== "car") screen = "car";
   if (!S.car && screen === "car") { screen = "home"; lastResult = null; }
+  syncSceneCar();
   render();
 }
 
@@ -101,110 +290,40 @@ async function doAction(path, body) {
     screen = "car";
     lastResult = null;
     buyPanel = false;
+    hideSign();
+    note("");
+    ticketEl.classList.remove("up", "paid");
     toast(data.plate_number + " is yours.");
   } else if (path === "/api/pay") {
     toast("Paid " + data.paid_count + (data.paid_count === 1 ? " fine." : " fines."));
+    if (ticketEl.classList.contains("up")) {
+      ticketEl.classList.add("paid");
+      note("Fines paid. The stamp says so.", "good");
+    }
   } else if (path === "/api/leave") {
     toast("You left the zone.");
     lastResult = null;
+    hideSign();
+    ticketEl.classList.remove("up", "paid");
   } else if (path === "/api/buy") {
     toast("Permit for " + data.permit.zone_name + " is active until " + data.permit.end + ".");
     lastResult = null;
+    hideSign();
   } else {
-    lastResult = data; // park: green, red, caught or free
+    lastResult = data;
+    await choreograph(data);
   }
   await refresh();
-}
-
-/* ---------- banner: gate, reason, ticket ---------- */
-
-function renderBanner() {
-  if (!lastResult) return;
-  const r = lastResult;
-
-  if (r.result === "green" || r.result === "free") {
-    const gate = el("div", "gate green");
-    gate.innerHTML = '<div class="bar l"></div><div class="bar r"></div>' +
-      '<div class="gate-label">Gate open</div>';
-    bannerEl.appendChild(gate);
-    requestAnimationFrame(() => requestAnimationFrame(() => gate.classList.add("open")));
-    if (r.result === "free") {
-      bannerEl.appendChild(el("p", "gate-reason",
-        "You are parked. The guard did not see you. This time."));
-    }
-    return;
-  }
-
-  if (r.result === "red") {
-    const gate = el("div", "gate red");
-    gate.innerHTML = '<div class="bar l"></div><div class="bar r"></div>' +
-      '<div class="gate-label">Gate closed</div>';
-    bannerEl.appendChild(gate);
-    const why = el("p", "gate-reason");
-    why.appendChild(document.createTextNode("The database says: "));
-    why.appendChild(el("b", null, r.reason));
-    bannerEl.appendChild(why);
-    const row = el("div", "btn-row");
-    const parkAnyway = el("button", "btn", "Park anyway");
-    parkAnyway.disabled = busy;
-    parkAnyway.addEventListener("click", () => {
-      if (!busy) doAction("/api/park", { zone_id: r.zone_id, anyway: true });
-    });
-    const buy = el("button", "btn primary", "Buy a permit");
-    buy.appendChild(el("span", "sub", r.zone_name + " · " + money(r.monthly_fee)));
-    buy.disabled = busy;
-    buy.addEventListener("click", () => {
-      if (!busy) doAction("/api/buy", { zone_id: r.zone_id, force_fail: armed });
-    });
-    row.appendChild(parkAnyway);
-    row.appendChild(buy);
-    bannerEl.appendChild(row);
-    const other = el("button", "btn ghost small", "Pick another zone");
-    other.disabled = busy;
-    other.addEventListener("click", () => { lastResult = null; render(); });
-    bannerEl.appendChild(other);
-    return;
-  }
-
-  if (r.result === "caught") {
-    const t = r.ticket;
-    const ticket = el("div", "ticket");
-    ticket.appendChild(el("h3", null, "TICKET #" + t.violation_id));
-    const rows = el("div", "rows");
-    const add = (k, v, cls) => {
-      const row = el("div", "row");
-      row.appendChild(el("span", "k", k));
-      row.appendChild(el("span", cls || null, v));
-      rows.appendChild(row);
-    };
-    add("Car", t.plate_number);
-    add("Zone", t.zone_name);
-    add("Reason", t.reason);
-    add("Date", t.date);
-    const fineRow = el("div", "row");
-    fineRow.appendChild(el("span", "k", "Fine"));
-    fineRow.appendChild(el("span", "fine", money(t.fine_amount)));
-    rows.appendChild(fineRow);
-    ticket.appendChild(rows);
-    bannerEl.appendChild(ticket);
-    const back = el("button", "btn ghost small", "Back to my car");
-    back.disabled = busy;
-    back.addEventListener("click", () => { lastResult = null; render(); });
-    bannerEl.appendChild(back);
-  }
 }
 
 /* ---------- views ---------- */
 
 function render() {
   viewEl.textContent = "";
-  bannerEl.textContent = "";
-  bannerEl.className = "";
   if (!S) {
     viewEl.appendChild(el("p", null, "Connecting…"));
     return;
   }
-  renderBanner();
   if (!S.car) {
     if (screen === "lot") renderLot();
     else if (screen === "register") renderRegister();
@@ -298,7 +417,6 @@ function renderRegister() {
 function renderCar() {
   const car = S.car;
   const card = el("div", "card");
-  card.appendChild(el("div", "plate-big", car.plate_number));
   const lines = el("div", "car-lines");
   const addRow = (k, v, cls) => {
     const row = el("div", "row");
@@ -314,7 +432,7 @@ function renderCar() {
     card.appendChild(el("div", "status-line parked",
       "Parked in " + S.parked.zone_name + " since " + shortTime(S.parked.since)));
   } else {
-    card.appendChild(el("div", "status-line moving", "Not parked yet."));
+    card.appendChild(el("div", "status-line moving", "Standing at the gate."));
   }
   viewEl.appendChild(card);
 
@@ -355,6 +473,17 @@ function renderCar() {
     viewEl.appendChild(button("Leave", "Take your car out of the zone", () => {
       doAction("/api/leave", {});
     }));
+  }
+  if (lastResult && !S.parked) {
+    const again = el("button", "btn ghost small", "Pick another zone");
+    again.disabled = busy;
+    again.addEventListener("click", () => {
+      lastResult = null;
+      hideSign();
+      note("");
+      render();
+    });
+    viewEl.appendChild(again);
   }
 }
 
