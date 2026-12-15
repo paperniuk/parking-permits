@@ -8,38 +8,34 @@
 <body class="projector">
   <div id="stage">
     <header>
-      <div>
-        <h1>Find a spot</h1>
-        <p class="sub">Every move is a real SQL statement on our database</p>
-      </div>
-      <div class="corner">
+      <h1>Find a spot</h1>
+      <p class="sub">Every move is a real SQL statement on our database</p>
+    </header>
+    <main id="lots"></main>
+    <aside id="rail">
+      <div class="rail-card" id="qr-row">
         <div id="qr"></div>
-        <div class="corner-side">
+        <div>
           <div id="players" class="players">0 players</div>
           <div class="scan">Scan to play</div>
           <div class="ai">Built with AI tools</div>
         </div>
       </div>
-    </header>
-    <main>
-      <section>
-        <h2>Zones</h2>
-        <div id="zones"></div>
-      </section>
-      <section>
+      <div class="rail-card">
         <h2>Violations by zone</h2>
         <div id="bars"></div>
-      </section>
-      <section>
+      </div>
+      <div class="rail-card">
         <h2>Most wanted</h2>
         <ol id="wanted"></ol>
-      </section>
-    </main>
-    <footer>
+      </div>
+    </aside>
+    <footer id="ticker-card">
       <h2>SQL ticker</h2>
       <div id="ticker"></div>
     </footer>
   </div>
+  <script src="/static/sprites.js"></script>
   <script src="/static/qrcode.min.js"></script>
   <script src="/static/screen.js"></script>
 </body>
