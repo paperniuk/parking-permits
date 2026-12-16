@@ -257,6 +257,9 @@ async function choreograph(r) {
     openGate();
     await tweenScene(toGate, 900);
     note("Not caught. This time.", "good");
+  } else if (r.result === "full") {
+    showSign("Lot full");
+    note("Lot full. Try another zone.", "bad");
   }
 }
 
@@ -314,7 +317,7 @@ async function doAction(path, body) {
     lastResult = null;
     hideSign();
   } else {
-    lastResult = data;
+    lastResult = data.result === "full" ? null : data;
     await choreograph(data);
   }
   await refresh();
@@ -503,18 +506,19 @@ function renderLots() {
   if (!SC || !SC.zones) return;
   for (const zone of SC.zones) {
     const parked = zone.cars.length;
+    const spots = zone.spots || 20;
     const mine = S.parked && S.parked.zone_id === zone.zone_id;
     const row = el("div", "lot-row" + (mine ? " mine" : ""));
     const line = el("div", "lot-line");
     line.appendChild(el("span", "lot-name", shortZone(zone.zone_name)));
-    line.appendChild(el("span", "lot-free", (zone.capacity - parked) + " free"));
+    line.appendChild(el("span", "lot-free" + (parked >= spots ? " full" : ""),
+      parked >= spots ? "FULL" : (spots - parked) + " free"));
     row.appendChild(line);
     const ticks = el("div", "lot-ticks");
-    const filled = Math.min(parked, 20);
-    for (let i = 0; i < 20; i++) {
+    const filled = Math.min(parked, spots);
+    for (let i = 0; i < spots; i++) {
       ticks.appendChild(el("span", "tick" + (i < filled ? " filled" : "")));
     }
-    if (parked > 20) ticks.appendChild(el("span", "tick-more", "+" + (parked - 20)));
     row.appendChild(ticks);
     if (mine) row.appendChild(el("div", "lot-mine", "your car is here"));
     viewEl.appendChild(row);

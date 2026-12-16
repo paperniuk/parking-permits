@@ -40,11 +40,11 @@ window.Sprites = (function () {
       <path d="M-55 -30h9v12h-9z M46 -30h9v12h-9z" fill="#${dark}"/>
       <path d="M-36 -88q8 -8 16 -9l-2 9q-8 2 -14 8z M36 -88q8 -8 16 -9l2 9q8 2 14 8z" fill="#aab4bd"/>
       <path d="M-38 88l14 8h-12z M38 88l-14 8h-12z" fill="#b3261e"/>
-      <rect class="outline" x="-52" y="-112" width="104" height="224" rx="16" fill="none" stroke="#ff6b5e" stroke-width="4"/>
-      <g transform="translate(0 91)"><g class="plateg">
-        <rect x="-40" y="-13" width="80" height="26" rx="3" fill="#f7f9fa"/>
-        <text x="0" y="6" text-anchor="middle" font-family="DIN Alternate, Bahnschrift, Arial Narrow, sans-serif"
-          font-size="21" font-weight="600" fill="#14181c">${esc(plate)}</text>
+      <rect class="outline" x="-48" y="-110" width="96" height="220" rx="16" fill="none" stroke="#ff6b5e" stroke-width="4"/>
+      <g transform="translate(0 90)"><g class="plateg">
+        <rect x="-48" y="-16" width="96" height="32" rx="4" fill="#f7f9fa"/>
+        <text x="0" y="10" text-anchor="middle" font-family="DIN Alternate, Bahnschrift, Arial Narrow, sans-serif"
+          font-size="30" font-weight="600" fill="#14181c">${esc(plate)}</text>
       </g></g>`;
   }
 
@@ -59,11 +59,11 @@ window.Sprites = (function () {
       <path d="M-10 -22Q-12 6 0 22Q12 6 10 -22Q0 -30 -10 -22z" fill="#${light}"/>
       <rect x="-6" y="-4" width="12" height="20" rx="5" fill="#0b0f14"/>
       <circle cx="0" cy="-27" r="4" fill="#fff3cf"/>
-      <rect class="outline" x="-16" y="-52" width="32" height="106" rx="10" fill="none" stroke="#ff6b5e" stroke-width="4"/>
+      <rect class="outline" x="-20" y="-52" width="40" height="104" rx="10" fill="none" stroke="#ff6b5e" stroke-width="4"/>
       <g transform="translate(0 40)"><g class="plateg">
-        <rect x="-30" y="-10" width="60" height="20" rx="3" fill="#f7f9fa"/>
-        <text x="0" y="5" text-anchor="middle" font-family="DIN Alternate, Bahnschrift, Arial Narrow, sans-serif"
-          font-size="16" font-weight="600" fill="#14181c">${esc(plate)}</text>
+        <rect x="-36" y="-12" width="72" height="24" rx="3" fill="#f7f9fa"/>
+        <text x="0" y="9" text-anchor="middle" font-family="DIN Alternate, Bahnschrift, Arial Narrow, sans-serif"
+          font-size="24" font-weight="600" fill="#14181c">${esc(plate)}</text>
       </g></g>`;
   }
 

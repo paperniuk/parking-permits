@@ -21,19 +21,22 @@ const PLAZA_Y = 430;
 /* where each lot sits in the scene, and the road a car takes to get there */
 const ZONES = {
   1: {
-    rect: [60, 76, 640, 324],
-    sign: [80, 217, 660],
-    road: [[GATE_X, 790], [GATE_X, PLAZA_Y], [692, PLAZA_Y], [692, 210]],
+    rect: [60, 75, 640, 320],
+    sign: [80, 242, 688],
+    full: [520, 243],
+    road: [[GATE_X, 790], [GATE_X, PLAZA_Y], [692, PLAZA_Y], [692, 235]],
   },
   2: {
-    rect: [760, 76, 600, 324],
-    sign: [780, 217, 1340],
-    road: [[GATE_X, 790], [GATE_X, PLAZA_Y], [1342, PLAZA_Y], [1342, 210]],
+    rect: [760, 75, 600, 320],
+    sign: [780, 242, 1348],
+    full: [1100, 243],
+    road: [[GATE_X, 790], [GATE_X, PLAZA_Y], [1342, PLAZA_Y], [1342, 235]],
   },
   3: {
-    rect: [140, 470, 860, 300],
-    sign: [160, 597, 940],
-    road: [[GATE_X, 790], [GATE_X, PLAZA_Y], [975, PLAZA_Y], [975, 590]],
+    rect: [140, 470, 860, 320],
+    sign: [160, 637, 988],
+    full: [680, 637],
+    road: [[GATE_X, 790], [GATE_X, PLAZA_Y], [975, PLAZA_Y], [975, 630]],
   },
 };
 
@@ -50,14 +53,14 @@ function bayList(zoneId) {
   const bot = [];
   const narrow = [];
   if (zoneId === 1) {
-    for (let i = 0; i < 12; i++) top.push({ x: 94 + i * 50, y: 135, a: 0, w: 48, bike: false });
-    for (let i = 0; i < 12; i++) bot.push({ x: 94 + i * 50, y: 285, a: 180, w: 48, bike: false });
+    for (let i = 0; i < 6; i++) top.push({ x: 130 + i * 100, y: 142, a: 0, w: 90, bike: false });
+    for (let i = 0; i < 6; i++) bot.push({ x: 130 + i * 100, y: 327, a: 180, w: 90, bike: false });
   } else if (zoneId === 2) {
-    for (let i = 0; i < 14; i++) narrow.push({ x: 783 + i * 28, y: 135, a: 0, w: 26, bike: true });
-    for (let i = 0; i < 11; i++) bot.push({ x: 794 + i * 50, y: 285, a: 180, w: 48, bike: false });
+    for (let i = 0; i < 6; i++) narrow.push({ x: 898 + i * 64, y: 142, a: 0, w: 60, bike: true });
+    for (let i = 0; i < 6; i++) bot.push({ x: 820 + i * 95, y: 327, a: 180, w: 90, bike: false });
   } else {
-    for (let i = 0; i < 16; i++) top.push({ x: 174 + i * 50, y: 520, a: 0, w: 48, bike: false });
-    for (let i = 0; i < 16; i++) bot.push({ x: 174 + i * 50, y: 665, a: 180, w: 48, bike: false });
+    for (let i = 0; i < 8; i++) top.push({ x: 220 + i * 100, y: 537, a: 0, w: 90, bike: false });
+    for (let i = 0; i < 8; i++) bot.push({ x: 220 + i * 100, y: 722, a: 180, w: 90, bike: false });
   }
   return { top, bot, narrow, all: narrow.concat(top, bot) };
 }
@@ -75,7 +78,7 @@ function interleave(a, b) {
 function bayMarks(zoneId) {
   const bays = bayList(zoneId).all;
   return bays.map((b) => {
-    const depth = 90;
+    const depth = b.bike ? 100 : 135;
     return `<rect x="${b.x - b.w / 2}" y="${b.y - depth / 2}" width="${b.w}" height="${depth}"
       fill="none" stroke="#cfd6dc" stroke-opacity="${b.bike ? 0.4 : 0.5}" stroke-width="2.5"/>`;
   }).join("");
@@ -110,8 +113,8 @@ function sceneSvg(zones) {
       fill="#ffffff" opacity=".85">${esc(name)}</text>
     <text id="count-${zoneId}" x="${z.sign[2]}" y="${z.sign[1]}" font-size="20" font-weight="600"
       fill="#4fd68a" text-anchor="end"></text>
-    <text id="more-${zoneId}" x="${z.sign[2]}" y="${z.sign[1] + 22}" font-size="15"
-      fill="#b9c4d0" text-anchor="end" style="display:none"></text>`;
+    <text id="full-${zoneId}" x="${z.full[0]}" y="${z.full[1]}" font-size="22" font-weight="700"
+      fill="#ff6b5e" letter-spacing="3" text-anchor="middle" style="display:none">FULL</text>`;
   };
   return `<svg id="scene-svg" viewBox="0 0 ${SCENE_W} ${SCENE_H}" preserveAspectRatio="xMidYMid meet">
     <rect x="0" y="0" width="${SCENE_W}" height="${SCENE_H}" fill="#0b1016"/>
@@ -152,14 +155,14 @@ function sceneSvg(zones) {
     <rect x="1150" y="716" width="80" height="4" fill="#cfd6dc" opacity=".5"/>
     <rect x="30" y="716" width="80" height="4" fill="#cfd6dc" opacity=".5"/>
     <!-- the lots, their aisles and the drives into the road -->
-    <rect x="70" y="180" width="600" height="60" fill="#2a2f35"/>
-    <rect x="672" y="240" width="40" height="160" fill="#2a2f35"/>
+    <rect x="70" y="210" width="600" height="50" fill="#2a2f35"/>
+    <rect x="672" y="260" width="40" height="140" fill="#2a2f35"/>
     ${bayMarks(1)}
-    <rect x="770" y="180" width="580" height="60" fill="#2a2f35"/>
-    <rect x="1322" y="240" width="40" height="160" fill="#2a2f35"/>
+    <rect x="770" y="210" width="580" height="50" fill="#2a2f35"/>
+    <rect x="1322" y="260" width="40" height="140" fill="#2a2f35"/>
     ${bayMarks(2)}
-    <rect x="150" y="560" width="800" height="60" fill="#2a2f35"/>
-    <rect x="950" y="460" width="50" height="100" fill="#2a2f35"/>
+    <rect x="150" y="605" width="800" height="50" fill="#2a2f35"/>
+    <rect x="950" y="460" width="50" height="145" fill="#2a2f35"/>
     ${bayMarks(3)}
     ${sign(1, "Building 7 Underground Parking")}
     ${sign(2, "Motorcycle Parking")}
@@ -195,7 +198,7 @@ function buildScene(zones) {
   for (const zone of zones) {
     labelNodes[zone.zone_id] = {
       count: document.getElementById("count-" + zone.zone_id),
-      more: document.getElementById("more-" + zone.zone_id),
+      full: document.getElementById("full-" + zone.zone_id),
     };
   }
 }
@@ -329,9 +332,23 @@ function ticketPop(bay) {
 /* ---------- gate events from the server ---------- */
 
 function handleGateEvent(ev) {
+  if (ev.result === "full") {
+    const cars = lotsEl.querySelector(".cars");
+    const node = makeCarNode({ color: ev.color, model: ev.model, unpaid: false }, 0.62);
+    cars.appendChild(node);
+    applyCar(node, { x: GATE_X, y: GATE_Y - 10, a: 0 });
+    node.style.transition = "opacity 0.9s ease";
+    setTimeout(() => { node.style.opacity = "0"; }, 700);
+    tweenCar(node, [
+      { x: GATE_X, y: GATE_Y - 10, a: 0, o: 0 },
+      { x: GATE_X, y: GATE_Y - 10, a: 0, o: 0.4 },  // stops at the gate
+      { x: GATE_X, y: 830, a: 0, o: 1 },            // and turns back
+    ], 1300, () => node.remove());
+    return;
+  }
   if (ev.result === "red") {
     const cars = lotsEl.querySelector(".cars");
-    const node = makeCarNode({ color: ev.color, model: ev.model, unpaid: false }, 0.4);
+    const node = makeCarNode({ color: ev.color, model: ev.model, unpaid: false }, 0.62);
     cars.appendChild(node);
     applyCar(node, { x: GATE_X, y: GATE_Y - 20, a: 0 });
     flashRed();
@@ -387,10 +404,11 @@ function applyScreen(data) {
       want.set(car.plate_number, { car, zone: zone.zone_id, bay });
     }
     const nodes = labelNodes[zone.zone_id];
-    nodes.count.textContent = cars.length + " / " + zone.capacity;
-    const overflow = cars.length - shown.length;
-    nodes.more.style.display = overflow > 0 ? "" : "none";
-    if (overflow > 0) nodes.more.textContent = "+" + overflow + " more";
+    const spots = zone.spots || 20;
+    const full = cars.length >= spots;
+    nodes.count.textContent = cars.length + " / " + spots;
+    nodes.count.setAttribute("fill", full ? "#ff6b5e" : "#4fd68a");
+    nodes.full.style.display = full ? "" : "none";
   }
 
   for (const [plate, info] of Array.from(known)) {
@@ -414,7 +432,7 @@ function applyScreen(data) {
       }
       existing.bay = w.bay;
     } else {
-      const scale = isBike(w.car.model) ? 0.5 : 0.4;
+      const scale = isBike(w.car.model) ? 0.8 : 0.62;
       const node = makeCarNode(w.car, scale);
       carsLayer.appendChild(node);
       known.set(plate, { node, zone: w.zone, bay: w.bay });

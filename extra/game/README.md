@@ -61,6 +61,13 @@ run, so every run starts the same.
 6. After every action the phone shows the SQL that ran. The projector polls
    one JSON endpoint once a second. One action per player every 2 seconds.
 
+Each lot has a game-only capacity: Building 7 = 12, Motorcycle = 12,
+Dormitory 3 = 16, in the `game_zone` table of `game.sql`. The drawn bays
+equal it and the counter shows parked / spots. A full lot turns cars away
+before the permit check (`result: "full"`, the car stops at the gate and
+turns back), so no lot ever takes more cars than it has bays. The course
+capacities (120 / 250 / 100) in `db/` stay as they are.
+
 The projector draws one drone view of a full parking complex: the entrance
 and the exit with gates and barriers, the road with lamps, the buildings
 (BUILDING 7, MOTORCYCLE SHED, DORM 3), trees, and the three lots as a single

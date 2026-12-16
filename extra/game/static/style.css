@@ -228,6 +228,7 @@ h2.section {
 .lot-line { display: flex; justify-content: space-between; gap: 10px; font-size: 15px; }
 .lot-name { font-weight: 600; }
 .lot-free { color: var(--green); font-variant-numeric: tabular-nums; }
+.lot-free.full { color: var(--red); font-weight: 700; }
 .lot-ticks { display: flex; gap: 3px; margin-top: 8px; align-items: center; }
 .lot-ticks .tick { flex: 1; height: 12px; border-radius: 2px; background: #16202e; border: 1px solid #ffffff26; }
 .lot-ticks .tick.filled { background: #8b98a5; border-color: #8b98a5; }

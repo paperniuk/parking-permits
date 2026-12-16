@@ -118,6 +118,9 @@ Q_INSERT_PERMIT = "INSERT INTO permit (start_date, end_date, status, plate_numbe
 Q_INSERT_PERMIT_ZONE = "INSERT INTO permit_zone (permit_id, zone_id) VALUES (?, ?)"
 Q_TODAY = "SELECT CURRENT_DATE AS d"
 Q_VEHICLE_ONE = "SELECT color, model FROM vehicle WHERE plate_number = ?"
+Q_GAME_SPOTS = "SELECT COALESCE((SELECT spots FROM game_zone WHERE zone_id = ?), 20) AS spots"
+Q_GAME_SPOTS_ALL = "SELECT zone_id, spots FROM game_zone"
+Q_ZONE_COUNT = "SELECT COUNT(*) AS n FROM parked WHERE zone_id = ?"
 Q_UNPAID_COUNT = "SELECT COUNT(*) AS n FROM violation WHERE plate_number = ? AND paid = 0"
 Q_PAY_FINES = "UPDATE violation SET paid = 1 WHERE plate_number = ? AND paid = 0"
 Q_LEAVE = "DELETE FROM parked WHERE plate_number = ?"
@@ -154,6 +157,7 @@ Q_PLAYER_COUNT = "SELECT COUNT(*) AS n FROM player WHERE plate_number IS NOT NUL
 
 RESET_DROP_GAME_OBJECTS = (
     "DROP VIEW IF EXISTS active_permits;\n"
+    "DROP TABLE IF EXISTS game_zone;\n"
     "DROP TABLE IF EXISTS sql_log;\n"
     "DROP TABLE IF EXISTS parked;\n"
     "DROP TABLE IF EXISTS player;\n"
@@ -504,10 +508,13 @@ class GameHandler(BaseHTTPRequestHandler):
         cars_by_zone = {}
         for row in conn.execute(Q_SCREEN_PARKED):
             cars_by_zone.setdefault(row["zone_id"], []).append(row["plate_number"])
+        spots_by_zone = {row["zone_id"]: row["spots"]
+                         for row in conn.execute(Q_GAME_SPOTS_ALL)}
         zones = []
         for row in conn.execute(Q_ZONES):
             zone = dict(row)
             zone["cars"] = cars_by_zone.get(zone["zone_id"], [])
+            zone["spots"] = spots_by_zone.get(zone["zone_id"], 20)
             zones.append(zone)
         ticker = []
         for row in conn.execute(Q_TICKER):
@@ -650,8 +657,15 @@ class GameHandler(BaseHTTPRequestHandler):
         if parked is not None:
             raise ApiError(f"You are already parked in {parked['zone_name']}. Leave first.", 409)
 
-        # The check: one query joining active_permits, permit_zone and zone.
         sql = []
+        # A full lot turns cars away before the permit check. The count is a
+        # real query, so it lands in the ticker like everything else.
+        spots = conn.execute(Q_GAME_SPOTS, (zone_id,)).fetchone()["spots"]
+        if self._lot_full(conn, zone_id, spots, sql):
+            push_gate_event(plate, zone_id, "full", veh["color"], veh["model"])
+            return {"ok": True, "result": "full", "zone_name": zone["zone_name"], "sql": sql}
+
+        # The check: one query joining active_permits, permit_zone and zone.
         n = conn.execute(Q_PERMIT_CHECK, (plate, zone_id)).fetchone()["n"]
         sql.append(render_sql(Q_PERMIT_CHECK, (plate, zone_id)))
         log_stmt(conn, Q_PERMIT_CHECK, (plate, zone_id), "ok")
@@ -660,6 +674,13 @@ class GameHandler(BaseHTTPRequestHandler):
             with WRITE_LOCK:
                 conn.execute("BEGIN IMMEDIATE")
                 try:
+                    # Re-count inside the transaction: two players cannot take
+                    # the last spot at once.
+                    if self._lot_full(conn, zone_id, spots, sql):
+                        safe_rollback(conn)
+                        push_gate_event(plate, zone_id, "full", veh["color"], veh["model"])
+                        return {"ok": True, "result": "full",
+                                "zone_name": zone["zone_name"], "sql": sql}
                     self._park_insert(conn, plate, zone_id)
                     conn.execute("COMMIT")
                 except Exception:
@@ -689,6 +710,11 @@ class GameHandler(BaseHTTPRequestHandler):
         with WRITE_LOCK:
             conn.execute("BEGIN IMMEDIATE")
             try:
+                if self._lot_full(conn, zone_id, spots, sql):
+                    safe_rollback(conn)
+                    push_gate_event(plate, zone_id, "full", veh["color"], veh["model"])
+                    return {"ok": True, "result": "full",
+                            "zone_name": zone["zone_name"], "sql": sql}
                 self._park_insert(conn, plate, zone_id)
                 if caught:
                     violation_date = conn.execute(Q_TODAY).fetchone()["d"]
@@ -723,6 +749,13 @@ class GameHandler(BaseHTTPRequestHandler):
         params = (plate, zone_id, now_iso())
         conn.execute(Q_INSERT_PARKED, params)
         log_stmt(conn, Q_INSERT_PARKED, params, "ok")
+
+    def _lot_full(self, conn, zone_id, spots, sql):
+        params = (zone_id,)
+        n = conn.execute(Q_ZONE_COUNT, params).fetchone()["n"]
+        sql.append(render_sql(Q_ZONE_COUNT, params))
+        log_stmt(conn, Q_ZONE_COUNT, params, "ok")
+        return n >= spots
 
     def _api_buy(self, player_id, body):
         zone_id = body.get("zone_id")
