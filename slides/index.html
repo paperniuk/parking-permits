@@ -130,6 +130,8 @@
   </svg>
 </section>
 
+<!-- ===== Musa ===== -->
+
 <section><h2>Who uses it?</h2><h1>Students, staff and campus guards</h1></section>
 
 <section><h2>What does it keep?</h2><h1>Owners, vehicles, zones, permits, violations</h1></section>
@@ -217,9 +219,6 @@ order by violation_count desc, z.zone_name;</pre></section>
 
 <!-- ===== Lovenson ===== -->
 
-<section><div class="plate">DEMO</div></section>
-
-<!-- Keep the next two in case the live demo fails -->
 <section class="py"><h2>Python Program — Search</h2><pre>plate_number = input("Plate number: ").strip().upper()
 rows = conn.execute(
     """
@@ -275,12 +274,6 @@ on permit (plate_number);</pre>
   </div>
 </section>
 
-<!-- ===== Free: anyone can present this ===== -->
-
-<section><h1>One more thing…</h1></section>
-
-<section><div class="panel todo">The extra part</div><p>Extra, built with AI tools</p></section>
-
 <!-- ===== Musa ===== -->
 
 <section><h2>What we built</h2><h1>5 tables, 5 queries, a Python search and insert</h1></section>
@@ -289,9 +282,25 @@ on permit (plate_number);</pre>
 
 <section><h2>What we would add next</h2><h1>Fines and online payment</h1></section>
 
+<!-- ===== Everyone: the game ===== -->
+
+<section><h1>One more thing…</h1></section>
+
+<section class="qr">
+  <img class="code" src="img/qr-game.svg" alt="QR code for game.paperniuk.com/play">
+  <div>
+    <h2>Find a spot</h2>
+    <h1>Scan and try to park</h1>
+    <p class="link">game.paperniuk.com/play</p>
+    <p>Extra, built with AI tools</p>
+  </div>
+</section>
+
+<!-- ===== Musa ===== -->
+
 <section class="title">
   <img class="permit" src="img/permit.svg" alt="">
-  <div><h1>Questions?</h1></div>
+  <div><h1>Questions?</h1><p class="link">github.com/paperniuk/parking-permits</p></div>
 </section>
 
 <script src="slides.js"></script>
