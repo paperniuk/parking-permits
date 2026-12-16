@@ -2,6 +2,15 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0d1520">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Park Screen">
+  <link rel="manifest" href="/static/manifest-screen.json">
+  <link rel="apple-touch-icon" sizes="180x180" href="/static/icons/screen-180.png">
+  <link rel="icon" type="image/png" href="/static/icons/screen-192.png">
   <title>Find a spot — projector</title>
   <link rel="stylesheet" href="/static/style.css">
 </head>
@@ -18,7 +27,6 @@
         <div>
           <div id="players" class="players">0 players</div>
           <div class="scan">Scan to play</div>
-          <div class="ai">Built with AI tools</div>
         </div>
       </div>
       <div class="rail-card">
@@ -31,12 +39,17 @@
       </div>
     </aside>
     <footer id="ticker-card">
-      <h2>SQL ticker</h2>
+      <div class="ticker-head">
+        <h2>SQL ticker</h2>
+        <span class="ticker-hint">Operations cascade down &amp; right (newest highlighted)</span>
+        <button id="ticker-toggle" type="button" class="ticker-toggle" aria-expanded="false">▲ Half screen</button>
+      </div>
       <div id="ticker"></div>
     </footer>
   </div>
   <script src="/static/sprites.js"></script>
   <script src="/static/qrcode.min.js"></script>
   <script src="/static/screen.js"></script>
+  <script>if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(() => {});</script>
 </body>
 </html>

@@ -56,6 +56,19 @@ TABLE_NAMES = ("owner", "vehicle", "zone", "permit", "permit_zone", "violation")
 MAKES = ("Toyota", "Honda", "Nissan", "Yamaha", "Ford", "BMW")
 MODELS = ("Corolla", "Civic", "Yaris", "MT-07", "Focus", "320i", "Swift", "Ninja 400")
 COLORS = ("White", "Black", "Red", "Blue", "Silver", "Grey")
+CAR_SPECS = (
+    ("Toyota", "Corolla"),
+    ("Honda", "Civic"),
+    ("Toyota", "Yaris"),
+    ("Ford", "Focus"),
+    ("BMW", "320i"),
+    ("Nissan", "Swift"),
+)
+BIKE_SPECS = (
+    ("Honda", "CBR500R"),
+    ("Yamaha", "MT-07"),
+    ("Kawasaki", "Ninja 400"),
+)
 
 # The reason a gate is red -> the reason that goes on the ticket.
 VIOLATION_REASON = {
@@ -70,6 +83,7 @@ VIOLATION_REASON = {
 Q_PLAYER_UPSERT = "INSERT OR IGNORE INTO player (player_id, joined_at) VALUES (?, ?)"
 Q_PLAYER_FIND = "SELECT player_id, plate_number FROM player WHERE player_id = ?"
 Q_PLAYER_SET_CAR = "UPDATE player SET plate_number = ? WHERE player_id = ? AND plate_number IS NULL"
+Q_PLAYER_RELEASE_CAR = "UPDATE player SET plate_number = NULL WHERE player_id = ?"
 Q_TAKE_CHECK = (
     "SELECT 1 AS ok FROM vehicle v "
     "LEFT JOIN player p ON p.plate_number = v.plate_number "
@@ -157,8 +171,26 @@ Q_PARKED_CARS = (
     "FROM parked p JOIN vehicle v ON v.plate_number = p.plate_number "
     "ORDER BY p.plate_number"
 )
-Q_TICKER = "SELECT ran_at, sql_text, params, outcome FROM sql_log ORDER BY log_id DESC LIMIT 6"
+Q_TICKER = "SELECT log_id, ran_at, sql_text, params, outcome FROM sql_log ORDER BY log_id DESC LIMIT 30"
 Q_PLAYER_COUNT = "SELECT COUNT(*) AS n FROM player WHERE plate_number IS NOT NULL"
+Q_CONTROL_PARKED = (
+    "SELECT p.plate_number, p.zone_id, p.since, v.color, v.make, v.model, "
+    "o.first_name, o.last_name, "
+    "COALESCE((SELECT SUM(fine_amount) FROM violation vl "
+    "WHERE vl.plate_number = p.plate_number AND vl.paid = 0), 0) AS unpaid "
+    "FROM parked p "
+    "JOIN vehicle v ON v.plate_number = p.plate_number "
+    "JOIN owner o ON o.owner_id = v.owner_id "
+    "ORDER BY p.zone_id, p.since, p.plate_number"
+)
+Q_CONTROL_UNPAID_SUMMARY = (
+    "SELECT COUNT(*) AS cnt, COALESCE(SUM(fine_amount), 0) AS total "
+    "FROM violation WHERE paid = 0"
+)
+Q_CONTROL_VEHICLE_COUNT = "SELECT COUNT(*) AS n FROM vehicle"
+Q_CLEAR_ALL_PARKED = "DELETE FROM parked"
+Q_CLEAR_ZONE_PARKED = "DELETE FROM parked WHERE zone_id = ?"
+Q_PAY_ALL_FINES = "UPDATE violation SET paid = 1 WHERE paid = 0"
 
 RESET_DROP_GAME_OBJECTS = (
     "DROP VIEW IF EXISTS active_permits;\n"
@@ -313,6 +345,8 @@ class GameHandler(BaseHTTPRequestHandler):
         ".html": "text/html; charset=utf-8",
         ".css": "text/css; charset=utf-8",
         ".js": "application/javascript; charset=utf-8",
+        ".json": "application/manifest+json; charset=utf-8",
+        ".webmanifest": "application/manifest+json; charset=utf-8",
         ".txt": "text/plain; charset=utf-8",
         ".png": "image/png",
         ".svg": "image/svg+xml",
@@ -396,12 +430,18 @@ class GameHandler(BaseHTTPRequestHandler):
                 self._file(os.path.join(STATIC_DIR, "play.html"), self.CONTENT_TYPES[".html"])
             elif path == "/screen":
                 self._file(os.path.join(STATIC_DIR, "screen.html"), self.CONTENT_TYPES[".html"])
+            elif path == "/control":
+                self._file(os.path.join(STATIC_DIR, "control.html"), self.CONTENT_TYPES[".html"])
+            elif path == "/sw.js":
+                self._file(os.path.join(STATIC_DIR, "sw.js"), self.CONTENT_TYPES[".js"])
             elif path.startswith("/static/"):
                 self._static(path[len("/static/"):])
             elif path == "/api/me":
                 self._api_me()
             elif path == "/api/screen":
                 self._api_screen()
+            elif path == "/api/control/state":
+                self._api_control_state()
             else:
                 self._json({"ok": False, "error": "not found"}, 404)
         except ApiError as exc:
@@ -415,6 +455,17 @@ class GameHandler(BaseHTTPRequestHandler):
         try:
             if path == "/admin/reset":
                 self._admin_reset()
+            elif path == "/api/logout":
+                self._api_logout()
+            elif path in (
+                "/api/control/clear",
+                "/api/control/fill",
+                "/api/control/add_one",
+                "/api/control/unpark",
+                "/api/control/clear_fines",
+                "/api/control/reset",
+            ):
+                self._control_action(path)
             elif path in ("/api/take", "/api/register", "/api/park", "/api/buy", "/api/pay", "/api/leave"):
                 self._action(path)
             else:
@@ -524,6 +575,7 @@ class GameHandler(BaseHTTPRequestHandler):
         ticker = []
         for row in conn.execute(Q_TICKER):
             ticker.append({
+                "id": row["log_id"],
                 "ran_at": row["ran_at"],
                 "sql": render_sql(row["sql_text"], json.loads(row["params"])),
                 "outcome": row["outcome"],
@@ -877,14 +929,352 @@ class GameHandler(BaseHTTPRequestHandler):
                 raise
         return {"ok": True, "sql": [render_sql(Q_LEAVE, (plate,))]}
 
-    # ---------- admin ----------
+    def _api_logout(self):
+        if RESET_FLAG["on"]:
+            raise ApiError("The database is resetting. Try again in a second.", 503)
+        self._body()  # drain POST body so HTTP/1.1 keep-alive stays in sync
+        player_id = self._player_id()
+        released = None
+        if player_id is not None:
+            conn = get_conn()
+            with WRITE_LOCK:
+                conn.execute("BEGIN IMMEDIATE")
+                try:
+                    plate = car_of(conn, player_id)
+                    if plate is not None and conn.execute(Q_PARKED, (plate,)).fetchone() is None:
+                        conn.execute(Q_PLAYER_RELEASE_CAR, (player_id,))
+                        log_stmt(conn, Q_PLAYER_RELEASE_CAR, (player_id,), "ok")
+                        released = plate
+                    conn.execute("COMMIT")
+                except Exception:
+                    safe_rollback(conn)
+                    raise
+        headers = {"Set-Cookie": f"{PLAYER_COOKIE}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0"}
+        self._json({"ok": True, "released": released}, extra_headers=headers)
 
-    def _admin_reset(self):
+    # ---------- control panel ----------
+
+    def _check_control_auth(self):
         if ADMIN_TOKEN is None:
-            raise ApiError("Admin is off. Set ADMIN_TOKEN to enable it.", 404)
+            return
         token = self.headers.get("X-Admin-Token") or ""
         if not secrets.compare_digest(token, ADMIN_TOKEN):
-            raise ApiError("Wrong admin token.", 403)
+            raise ApiError("Wrong or missing admin token.", 403)
+
+    def _api_control_state(self):
+        if RESET_FLAG["on"]:
+            raise ApiError("The database is resetting. Try again in a second.", 503)
+        conn = get_conn()
+        spots_by_zone = {
+            row["zone_id"]: row["spots"]
+            for row in conn.execute(Q_GAME_SPOTS_ALL)
+        }
+        cars_by_zone = {}
+        for row in conn.execute(Q_CONTROL_PARKED):
+            cars_by_zone.setdefault(row["zone_id"], []).append({
+                "plate_number": row["plate_number"],
+                "zone_id": row["zone_id"],
+                "since": row["since"],
+                "color": row["color"],
+                "make": row["make"],
+                "model": row["model"],
+                "owner_name": row["first_name"] + " " + row["last_name"],
+                "unpaid": round(float(row["unpaid"]), 2),
+            })
+        zones = []
+        total_parked = 0
+        total_spots = 0
+        for row in conn.execute(Q_ZONES):
+            z = dict(row)
+            z["spots"] = spots_by_zone.get(z["zone_id"], 20)
+            z["cars"] = cars_by_zone.get(z["zone_id"], [])
+            z["parked"] = len(z["cars"])
+            z["percent"] = round((z["parked"] / z["spots"]) * 100) if z["spots"] else 0
+            total_parked += z["parked"]
+            total_spots += z["spots"]
+            zones.append(z)
+        unpaid_row = conn.execute(Q_CONTROL_UNPAID_SUMMARY).fetchone()
+        ticker = [
+            {
+                "id": row["log_id"],
+                "ran_at": row["ran_at"],
+                "sql": render_sql(row["sql_text"], json.loads(row["params"])),
+                "outcome": row["outcome"],
+            }
+            for row in list(conn.execute(Q_TICKER))[:8]
+        ]
+        self._json({
+            "ok": True,
+            "auth_required": ADMIN_TOKEN is not None,
+            "zones": zones,
+            "summary": {
+                "parked": total_parked,
+                "spots": total_spots,
+                "percent": round((total_parked / total_spots) * 100) if total_spots else 0,
+                "players": conn.execute(Q_PLAYER_COUNT).fetchone()["n"],
+                "unpaid_count": unpaid_row["cnt"],
+                "unpaid_total": round(float(unpaid_row["total"]), 2),
+                "vehicles_total": conn.execute(Q_CONTROL_VEHICLE_COUNT).fetchone()["n"],
+            },
+            "ticker": ticker,
+        })
+
+    def _control_action(self, path):
+        if RESET_FLAG["on"]:
+            raise ApiError("The database is resetting. Try again in a second.", 503)
+        self._check_control_auth()
+        body = self._body()
+        handlers = {
+            "/api/control/clear": self._control_clear,
+            "/api/control/fill": self._control_fill,
+            "/api/control/add_one": self._control_add_one,
+            "/api/control/unpark": self._control_unpark,
+            "/api/control/clear_fines": self._control_clear_fines,
+            "/api/control/reset": self._control_reset,
+        }
+        payload = handlers[path](body)
+        self._json(payload)
+
+    def _next_g_number(self, conn):
+        last = conn.execute(Q_MAX_G_PLATE).fetchone()
+        if last is None:
+            return 1
+        try:
+            return int(last["plate_number"][2:]) + 1
+        except ValueError:
+            return 1
+
+    def _pick_or_create_vehicle(self, conn, zone_id, next_num_ref, owner_ids):
+        """Return (plate, color, model) for an unparked vehicle eligible for zone_id."""
+        if zone_id == 2:
+            placeholders = ",".join("?" for _ in BIKE_MODELS)
+            row = conn.execute(
+                f"SELECT v.plate_number, v.color, v.model FROM vehicle v "
+                f"LEFT JOIN parked p ON p.plate_number = v.plate_number "
+                f"WHERE p.plate_number IS NULL AND v.model IN ({placeholders}) "
+                f"ORDER BY RANDOM() LIMIT 1",
+                BIKE_MODELS,
+            ).fetchone()
+            if row is not None:
+                return row["plate_number"], row["color"], row["model"]
+            make, model = random.choice(BIKE_SPECS)
+        else:
+            placeholders = ",".join("?" for _ in BIKE_MODELS)
+            row = conn.execute(
+                f"SELECT v.plate_number, v.color, v.model FROM vehicle v "
+                f"LEFT JOIN parked p ON p.plate_number = v.plate_number "
+                f"WHERE p.plate_number IS NULL "
+                f"ORDER BY CASE WHEN v.model NOT IN ({placeholders}) THEN 0 ELSE 1 END, RANDOM() "
+                f"LIMIT 1",
+                BIKE_MODELS,
+            ).fetchone()
+            if row is not None:
+                return row["plate_number"], row["color"], row["model"]
+            make, model = random.choice(CAR_SPECS)
+
+        plate = f"G-{next_num_ref[0]:03d}"
+        next_num_ref[0] += 1
+        color = random.choice(COLORS)
+        owner_id = random.choice(owner_ids)
+        params = (plate, make, model, color, owner_id)
+        conn.execute(Q_INSERT_VEHICLE, params)
+        log_stmt(conn, Q_INSERT_VEHICLE, params, "ok")
+        return plate, color, model
+
+    def _control_clear(self, body):
+        zone_id = body.get("zone_id")
+        if zone_id is not None and (not isinstance(zone_id, int) or isinstance(zone_id, bool)):
+            raise ApiError("Invalid zone_id.", 400)
+        conn = get_conn()
+        with WRITE_LOCK:
+            conn.execute("BEGIN IMMEDIATE")
+            try:
+                if zone_id is None:
+                    cur = conn.execute(Q_CLEAR_ALL_PARKED)
+                    log_stmt(conn, Q_CLEAR_ALL_PARKED, (), "ok")
+                    sql = [Q_CLEAR_ALL_PARKED]
+                else:
+                    if conn.execute(Q_ZONE_ONE, (zone_id,)).fetchone() is None:
+                        raise ApiError("Unknown zone.", 400)
+                    cur = conn.execute(Q_CLEAR_ZONE_PARKED, (zone_id,))
+                    log_stmt(conn, Q_CLEAR_ZONE_PARKED, (zone_id,), "ok")
+                    sql = [render_sql(Q_CLEAR_ZONE_PARKED, (zone_id,))]
+                conn.execute("COMMIT")
+            except ApiError:
+                safe_rollback(conn)
+                raise
+            except Exception:
+                safe_rollback(conn)
+                raise
+        return {"ok": True, "removed": cur.rowcount, "sql": sql}
+
+    def _control_fill(self, body):
+        percent = body.get("percent")
+        zone_id = body.get("zone_id")
+        with_violations = bool(body.get("with_violations", False))
+        if not isinstance(percent, (int, float)) or isinstance(percent, bool) or not (0 <= percent <= 100):
+            raise ApiError("percent must be between 0 and 100.", 400)
+        if zone_id is not None and (not isinstance(zone_id, int) or isinstance(zone_id, bool)):
+            raise ApiError("Invalid zone_id.", 400)
+
+        conn = get_conn()
+        added = 0
+        removed = 0
+        violations_added = 0
+        events = []
+
+        with WRITE_LOCK:
+            conn.execute("BEGIN IMMEDIATE")
+            try:
+                spots_by_zone = {
+                    row["zone_id"]: row["spots"]
+                    for row in conn.execute(Q_GAME_SPOTS_ALL)
+                }
+                all_zone_ids = [row["zone_id"] for row in conn.execute(Q_ZONES)]
+                if zone_id is not None:
+                    if zone_id not in all_zone_ids:
+                        raise ApiError("Unknown zone.", 400)
+                    target_zones = [zone_id]
+                else:
+                    target_zones = all_zone_ids
+
+                owner_ids = [row["owner_id"] for row in conn.execute(Q_OWNERS)]
+                today = conn.execute(Q_TODAY).fetchone()["d"]
+                next_num_ref = [self._next_g_number(conn)]
+
+                for zid in target_zones:
+                    spots = spots_by_zone.get(zid, 20)
+                    target = round(spots * percent / 100.0)
+                    current_rows = conn.execute(
+                        "SELECT plate_number FROM parked WHERE zone_id = ? "
+                        "ORDER BY CASE WHEN plate_number LIKE 'G-%' THEN 0 ELSE 1 END, since DESC",
+                        (zid,),
+                    ).fetchall()
+                    cur_count = len(current_rows)
+
+                    if cur_count > target:
+                        to_remove = [r["plate_number"] for r in current_rows[: cur_count - target]]
+                        for plate in to_remove:
+                            conn.execute(Q_LEAVE, (plate,))
+                            log_stmt(conn, Q_LEAVE, (plate,), "ok")
+                            removed += 1
+                    elif cur_count < target:
+                        need = target - cur_count
+                        for i in range(need):
+                            plate, color, model = self._pick_or_create_vehicle(
+                                conn, zid, next_num_ref, owner_ids
+                            )
+                            self._park_insert(conn, plate, zid)
+                            added += 1
+                            got_ticket = with_violations and (random.random() < 0.25)
+                            if got_ticket:
+                                reason_text = random.choice(list(set(VIOLATION_REASON.values())))
+                                fine = random.choice(FINE_AMOUNTS)
+                                vparams = (today, reason_text, fine, 0, plate, zid)
+                                conn.execute(Q_INSERT_VIOLATION, vparams)
+                                log_stmt(conn, Q_INSERT_VIOLATION, vparams, "ok")
+                                violations_added += 1
+                                events.append((plate, zid, "caught", color, model))
+                            else:
+                                events.append((plate, zid, "green", color, model))
+                conn.execute("COMMIT")
+            except ApiError:
+                safe_rollback(conn)
+                raise
+            except Exception:
+                safe_rollback(conn)
+                raise
+
+        for ev in events[-6:]:
+            push_gate_event(*ev)
+        return {
+            "ok": True,
+            "percent": round(percent),
+            "added": added,
+            "removed": removed,
+            "violations_added": violations_added,
+        }
+
+    def _control_add_one(self, body):
+        zone_id = body.get("zone_id")
+        with_violation = bool(body.get("with_violation", False))
+        if not isinstance(zone_id, int) or isinstance(zone_id, bool):
+            raise ApiError("Pick a zone.", 400)
+
+        conn = get_conn()
+        with WRITE_LOCK:
+            conn.execute("BEGIN IMMEDIATE")
+            try:
+                if conn.execute(Q_ZONE_ONE, (zone_id,)).fetchone() is None:
+                    raise ApiError("Unknown zone.", 400)
+                spots = conn.execute(Q_GAME_SPOTS, (zone_id,)).fetchone()["spots"]
+                cur_n = conn.execute(Q_ZONE_COUNT, (zone_id,)).fetchone()["n"]
+                if cur_n >= spots:
+                    raise ApiError("Zone is already full.", 409)
+                owner_ids = [row["owner_id"] for row in conn.execute(Q_OWNERS)]
+                next_num_ref = [self._next_g_number(conn)]
+                plate, color, model = self._pick_or_create_vehicle(
+                    conn, zone_id, next_num_ref, owner_ids
+                )
+                self._park_insert(conn, plate, zone_id)
+                if with_violation:
+                    today = conn.execute(Q_TODAY).fetchone()["d"]
+                    reason_text = random.choice(list(set(VIOLATION_REASON.values())))
+                    fine = random.choice(FINE_AMOUNTS)
+                    vparams = (today, reason_text, fine, 0, plate, zone_id)
+                    conn.execute(Q_INSERT_VIOLATION, vparams)
+                    log_stmt(conn, Q_INSERT_VIOLATION, vparams, "ok")
+                conn.execute("COMMIT")
+            except ApiError:
+                safe_rollback(conn)
+                raise
+            except Exception:
+                safe_rollback(conn)
+                raise
+
+        push_gate_event(plate, zone_id, "caught" if with_violation else "green", color, model)
+        return {"ok": True, "plate_number": plate, "zone_id": zone_id, "violation": with_violation}
+
+    def _control_unpark(self, body):
+        plate = body.get("plate_number")
+        if not isinstance(plate, str) or not plate.strip():
+            raise ApiError("Missing plate_number.", 400)
+        plate = plate.strip()
+        conn = get_conn()
+        with WRITE_LOCK:
+            conn.execute("BEGIN IMMEDIATE")
+            try:
+                cur = conn.execute(Q_LEAVE, (plate,))
+                if cur.rowcount == 0:
+                    raise ApiError("That vehicle is not parked.", 404)
+                log_stmt(conn, Q_LEAVE, (plate,), "ok")
+                conn.execute("COMMIT")
+            except ApiError:
+                safe_rollback(conn)
+                raise
+            except Exception:
+                safe_rollback(conn)
+                raise
+        return {"ok": True, "plate_number": plate}
+
+    def _control_clear_fines(self, body):
+        conn = get_conn()
+        with WRITE_LOCK:
+            conn.execute("BEGIN IMMEDIATE")
+            try:
+                cur = conn.execute(Q_PAY_ALL_FINES)
+                log_stmt(conn, Q_PAY_ALL_FINES, (), "ok")
+                conn.execute("COMMIT")
+            except Exception:
+                safe_rollback(conn)
+                raise
+        return {"ok": True, "paid_count": cur.rowcount}
+
+    def _control_reset(self, body):
+        counts = self._perform_reset()
+        return {"ok": True, "rows": counts, "total": sum(counts.values())}
+
+    def _perform_reset(self):
         counts = {}
         with WRITE_LOCK:
             RESET_FLAG["on"] = True
@@ -900,6 +1290,21 @@ class GameHandler(BaseHTTPRequestHandler):
                 }
             finally:
                 RESET_FLAG["on"] = False
+        with GATE_LOCK:
+            GATE_EVENTS.clear()
+        with _rate_lock:
+            _last_action.clear()
+        return counts
+
+    # ---------- admin ----------
+
+    def _admin_reset(self):
+        if ADMIN_TOKEN is None:
+            raise ApiError("Admin is off. Set ADMIN_TOKEN to enable it.", 404)
+        token = self.headers.get("X-Admin-Token") or ""
+        if not secrets.compare_digest(token, ADMIN_TOKEN):
+            raise ApiError("Wrong admin token.", 403)
+        counts = self._perform_reset()
         self._json({"ok": True, "rows": counts, "total": sum(counts.values())})
 
 
@@ -909,7 +1314,7 @@ def main():
         print(f"built {DB_PATH} from the schema, the data and game.sql", flush=True)
     server = ThreadingHTTPServer(("0.0.0.0", PORT), GameHandler)
     server.daemon_threads = True
-    print(f"find a spot:  /play  and  /screen  on port {PORT}", flush=True)
+    print(f"find a spot:  /play  /screen  /control  on port {PORT}", flush=True)
     print(f"qr url: {PUBLIC_URL}/play    admin reset: {'on' if ADMIN_TOKEN else 'off'}", flush=True)
     try:
         server.serve_forever()

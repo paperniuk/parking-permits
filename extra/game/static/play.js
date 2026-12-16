@@ -267,9 +267,9 @@ async function refresh() {
   const [meRes, screenRes] = await Promise.all([api("/api/me"), api("/api/screen")]);
   if (screenRes.data && !screenRes.data.error) SC = screenRes.data;
   const { status, data } = meRes;
-  if (data.error) {
+  if (status < 200 || status >= 300 || !data || data.error || !data.catalog) {
     if (status === 503) setTimeout(refresh, 1500);
-    else toast(data.error);
+    else toast((data && data.error) || "Could not load state. Refreshing…");
     return;
   }
   S = data;
@@ -297,6 +297,7 @@ async function doAction(path, body) {
     screen = "car";
     lastResult = null;
     buyPanel = false;
+    reg = { make: null, model: null, color: null, owner_id: null };
     hideSign();
     note("");
     ticketEl.classList.remove("up", "paid");
@@ -312,6 +313,15 @@ async function doAction(path, body) {
     lastResult = null;
     hideSign();
     ticketEl.classList.remove("up", "paid");
+  } else if (path === "/api/logout") {
+    screen = "home";
+    lastResult = null;
+    buyPanel = false;
+    reg = { make: null, model: null, color: null, owner_id: null };
+    hideSign();
+    note("");
+    ticketEl.classList.remove("up", "paid");
+    toast("Signed out. Pick or register another car.");
   } else if (path === "/api/buy") {
     toast("Permit for " + data.permit.zone_name + " is active until " + data.permit.end + ".");
     lastResult = null;
@@ -409,7 +419,10 @@ function renderRegister() {
     if (reg.owner_id === owner.owner_id) option.selected = true;
     select.appendChild(option);
   }
-  select.addEventListener("change", () => { reg.owner_id = select.value ? parseInt(select.value, 10) : null; });
+  select.addEventListener("change", () => {
+    reg.owner_id = select.value ? parseInt(select.value, 10) : null;
+    render();
+  });
   field.appendChild(select);
   viewEl.appendChild(field);
 
@@ -495,6 +508,11 @@ function renderCar() {
     });
     viewEl.appendChild(again);
   }
+  const logout = button("Sign out / Switch car", "Keep this car as is and pick or register another", () => {
+    doAction("/api/logout", {});
+  });
+  logout.classList.add("ghost");
+  viewEl.appendChild(logout);
 }
 
 function shortZone(name) {

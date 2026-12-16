@@ -43,6 +43,8 @@ const ZONES = {
 let known = new Map();  // plate -> {node, zone, bay, scale}
 let labelNodes = {};    // zone_id -> {count, more}
 let lastEventId = 0;
+let lastTickerId = 0;
+let lastTickerKey = "";
 let firstPaint = true;
 let qrDrawn = false;
 
@@ -493,23 +495,7 @@ function renderPanels(data) {
     });
   }
 
-  const ticker = $("#ticker");
-  ticker.textContent = "";
-  if (data.ticker.length === 0) {
-    ticker.innerHTML = '<p style="color:#5d6a77;font-size:13px">Waiting for the first move…</p>';
-  } else {
-    for (const item of data.ticker) {
-      const line = document.createElement("div");
-      line.className = "tick-row";
-      line.innerHTML = `
-        <span class="tick-time">${item.ran_at.slice(11, 19)}</span>
-        <span class="tick-dot ${item.outcome === "ok" ? "ok" : "bad"}"></span>
-        <span class="tick-sql"></span>`;
-      line.querySelector(".tick-sql").textContent = item.sql;
-      line.querySelector(".tick-sql").title = item.sql;
-      ticker.appendChild(line);
-    }
-  }
+  renderTicker(data.ticker || []);
 
   $("#players").textContent = data.players + (data.players === 1 ? " player" : " players");
   if (!qrDrawn && data.play_url && typeof QRCode !== "undefined") {
@@ -517,6 +503,147 @@ function renderPanels(data) {
     new QRCode($("#qr"), { text: data.play_url, width: 114, height: 114, correctLevel: QRCode.CorrectLevel.M });
   }
 }
+
+/* ---------- SQL ticker: grouped operations, highlighted on the right ---------- */
+
+function inferOpMeta(stmts) {
+  const joined = stmts.map((s) => s.sql).join("\n");
+  const hasRollback = stmts.some((s) => s.outcome === "rollback");
+  const hasError = stmts.some((s) => s.outcome !== "ok");
+  if (hasRollback) return { label: "ROLLBACK", tone: "bad" };
+  if (hasError) return { label: "ERROR", tone: "bad" };
+  if (/INSERT INTO violation/i.test(joined)) return { label: "TICKET", tone: "warn" };
+  if (/INSERT INTO permit\b/i.test(joined)) return { label: "BUY PERMIT", tone: "ok" };
+  if (/INSERT INTO parked/i.test(joined)) return { label: "PARK", tone: "ok" };
+  if (/UPDATE violation SET paid = 1/i.test(joined)) return { label: "PAY FINES", tone: "ok" };
+  if (/DELETE FROM parked WHERE plate_number/i.test(joined)) return { label: "LEAVE", tone: "info" };
+  if (/DELETE FROM parked/i.test(joined)) return { label: "CLEAR LOT", tone: "warn" };
+  if (/INSERT INTO vehicle/i.test(joined)) return { label: "REGISTER", tone: "info" };
+  if (/UPDATE player SET plate_number = NULL/i.test(joined)) return { label: "SIGN OUT", tone: "info" };
+  if (/UPDATE player SET plate_number/i.test(joined)) return { label: "TAKE CAR", tone: "info" };
+  if (/FROM permit WHERE/i.test(joined)) return { label: "DENIED", tone: "bad" };
+  if (/active_permits/i.test(joined)) return { label: "PERMIT CHECK", tone: "info" };
+  return { label: "SQL", tone: "info" };
+}
+
+function groupTickerOps(rows) {
+  // rows arrive newest-first; group consecutive rows that share the same timestamp
+  const groups = [];
+  for (const row of rows) {
+    const last = groups[groups.length - 1];
+    if (last && last.ran_at === row.ran_at) {
+      last.stmts.unshift(row); // keep execution order (oldest -> newest) inside each op
+      last.maxId = Math.max(last.maxId, row.id || 0);
+    } else {
+      groups.push({
+        ran_at: row.ran_at,
+        maxId: row.id || 0,
+        stmts: [row],
+      });
+    }
+  }
+  return groups;
+}
+
+function highlightSqlHtml(sql) {
+  const escaped = esc(sql);
+  return escaped
+    .replace(/'([^']*)'/g, "<span class=\"sql-str\">'$1'</span>")
+    .replace(/\b(SELECT|FROM|WHERE|JOIN|LEFT|INNER|ON|INSERT|INTO|VALUES|UPDATE|SET|DELETE|AND|OR|AS|CASE|WHEN|THEN|ELSE|END|BETWEEN|ORDER|BY|DESC|LIMIT|COUNT|SUM|NOT|NULL|CURRENT_DATE)\b/g,
+      '<span class="sql-kw">$1</span>');
+}
+
+function buildOpCard(op, isLatest, isFresh) {
+  const meta = inferOpMeta(op.stmts);
+  const time = (op.ran_at || "").slice(11, 19);
+  const card = document.createElement("div");
+  card.className = "op-card"
+    + (isLatest ? " op-latest" : " op-history")
+    + " tone-" + meta.tone
+    + (isFresh ? " op-fresh" : "");
+
+  const head = document.createElement("div");
+  head.className = "op-head";
+  head.innerHTML = `
+    <span class="op-badge tone-${meta.tone}">${esc(meta.label)}</span>
+    <span class="op-time">${esc(time)}</span>
+    <span class="op-count">${op.stmts.length} ${op.stmts.length === 1 ? "query" : "queries"}</span>`;
+  card.appendChild(head);
+
+  const body = document.createElement("div");
+  body.className = "op-stmts";
+  for (const item of op.stmts) {
+    const line = document.createElement("div");
+    line.className = "tick-row";
+    line.innerHTML = `
+      <span class="tick-dot ${item.outcome === "ok" ? "ok" : "bad"}"></span>
+      <span class="tick-sql">${highlightSqlHtml(item.sql)}</span>`;
+    line.querySelector(".tick-sql").title = item.sql;
+    body.appendChild(line);
+  }
+  card.appendChild(body);
+  return card;
+}
+
+function renderTicker(rows) {
+  const ticker = $("#ticker");
+  const topId = rows.length ? (rows[0].id || 0) : 0;
+  const key = rows.length + ":" + topId + ":" + (rows[0] ? rows[0].ran_at : "");
+  if (key === lastTickerKey && ticker.children.length > 0) return;
+
+  const isNewOp = lastTickerId > 0 && topId > lastTickerId;
+  lastTickerId = Math.max(lastTickerId, topId);
+  lastTickerKey = key;
+
+  ticker.textContent = "";
+  if (rows.length === 0) {
+    ticker.innerHTML = '<p class="ticker-empty">Waiting for the first move…</p>';
+    return;
+  }
+
+  // Chronological top -> bottom, each next operation stepped further right
+  const ops = groupTickerOps(rows).reverse();
+  const STEP_PX = 115;
+  const STEP_MOD = 6;
+  ops.forEach((op, idx) => {
+    const isLatest = idx === ops.length - 1;
+    const card = buildOpCard(op, isLatest, isLatest && isNewOp && !REDUCED);
+    card.style.marginLeft = ((idx % STEP_MOD) * STEP_PX) + "px";
+    ticker.appendChild(card);
+  });
+
+  // Keep the newest operation at the bottom in view
+  ticker.scrollTop = ticker.scrollHeight;
+}
+
+/* ---------- expandable half-screen SQL drawer ---------- */
+
+const tickerCard = $("#ticker-card");
+const tickerToggle = $("#ticker-toggle");
+
+function setTickerExpanded(expanded) {
+  if (!tickerCard || !tickerToggle) return;
+  tickerCard.classList.toggle("expanded", expanded);
+  tickerToggle.setAttribute("aria-expanded", expanded ? "true" : "false");
+  tickerToggle.textContent = expanded ? "▼ Compact" : "▲ Half screen";
+  const ticker = $("#ticker");
+  if (ticker) requestAnimationFrame(() => { ticker.scrollTop = ticker.scrollHeight; });
+}
+
+if (tickerToggle) {
+  tickerToggle.addEventListener("click", () => {
+    setTickerExpanded(!tickerCard.classList.contains("expanded"));
+  });
+}
+
+document.addEventListener("keydown", (e) => {
+  if (e.target && (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA")) return;
+  if (e.key === "e" || e.key === "E") {
+    setTickerExpanded(!tickerCard.classList.contains("expanded"));
+  } else if (e.key === "Escape" && tickerCard && tickerCard.classList.contains("expanded")) {
+    setTickerExpanded(false);
+  }
+});
 
 function money(n) {
   const v = Math.round(n * 100) / 100;

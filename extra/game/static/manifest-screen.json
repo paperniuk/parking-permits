@@ -1,0 +1,16 @@
+{
+  "name": "Find a spot — Projector Screen",
+  "short_name": "Park Screen",
+  "description": "Live drone view of the parking lots and SQL ticker.",
+  "id": "/screen",
+  "start_url": "/screen",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "landscape",
+  "background_color": "#04060a",
+  "theme_color": "#0d1520",
+  "icons": [
+    { "src": "/static/icons/screen-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable" },
+    { "src": "/static/icons/screen-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}
