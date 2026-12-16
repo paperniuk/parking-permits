@@ -363,6 +363,7 @@ class GameHandler(BaseHTTPRequestHandler):
         self.send_header("Content-Type", "application/json; charset=utf-8")
         self.send_header("Content-Length", str(len(body)))
         self.send_header("Cache-Control", "no-store")
+        self.send_header("X-Robots-Tag", "noindex, nofollow, noarchive")
         for key, value in (extra_headers or {}).items():
             self.send_header(key, value)
         self.end_headers()
@@ -378,6 +379,7 @@ class GameHandler(BaseHTTPRequestHandler):
         self.send_header("Content-Type", ctype)
         self.send_header("Content-Length", str(len(body)))
         self.send_header("Cache-Control", "no-store")
+        self.send_header("X-Robots-Tag", "noindex, nofollow, noarchive")
         self.end_headers()
         self.wfile.write(body)
 
@@ -424,8 +426,17 @@ class GameHandler(BaseHTTPRequestHandler):
             if path == "/":
                 self.send_response(302)
                 self.send_header("Location", "/play")
+                self.send_header("X-Robots-Tag", "noindex, nofollow, noarchive")
                 self.send_header("Content-Length", "0")
                 self.end_headers()
+            elif path == "/robots.txt":
+                body = b"User-agent: *\nDisallow: /\n"
+                self.send_response(200)
+                self.send_header("Content-Type", "text/plain; charset=utf-8")
+                self.send_header("Content-Length", str(len(body)))
+                self.send_header("X-Robots-Tag", "noindex, nofollow, noarchive")
+                self.end_headers()
+                self.wfile.write(body)
             elif path == "/play":
                 self._file(os.path.join(STATIC_DIR, "play.html"), self.CONTENT_TYPES[".html"])
             elif path == "/screen":
