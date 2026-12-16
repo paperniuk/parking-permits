@@ -169,3 +169,19 @@ h2 + h1.mid { font-size: 100px; }
 .org .cross { stroke: #ff6b5e; stroke-width: 6; }
 .org .cut { stroke: #ffffff30; }
 .org .off { opacity: 0.45; }
+
+/* Python slides: code and real program output */
+.py { gap: 32px; padding-inline: 60px; }
+.py pre { font-size: 44px; line-height: 1.35; }
+.out {
+  align-self: stretch;
+  padding: 26px 36px;
+  font: 36px/1.35 var(--mono);
+  white-space: pre;
+  text-align: left;
+  color: #dfe7ef;
+  background: #0007;
+  border-radius: 28px;
+  box-shadow: inset 0 1px 0 #ffffff2e;
+}
+.out i { font-style: normal; color: var(--soft); }

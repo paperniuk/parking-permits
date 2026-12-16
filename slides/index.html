@@ -220,24 +220,49 @@ order by violation_count desc, z.zone_name;</pre></section>
 <section><div class="plate">DEMO</div></section>
 
 <!-- Keep the next two in case the live demo fails -->
-<section><h2>Python Program — Search</h2><pre class="todo">cur.execute("select … where … = ?", (value,))
-for row in cur.fetchall():
-    print(row)</pre><h2>Output</h2><div class="panel todo">[Paste a cropped screenshot of the program running here]</div></section>
+<section class="py"><h2>Python Program — Search</h2><pre>plate_number = input("Plate number: ").strip().upper()
+rows = conn.execute(
+    """
+    SELECT v.plate_number, v.make, v.model, v.color, …
+    WHERE v.plate_number = ?
+    """,
+    (plate_number,),
+).fetchall()</pre><div class="out"><i>Plate number: DEMO-001</i>
+DEMO-001 | Toyota Corolla | White
+Owner: Kevin Chou
+Permit 1: active (2026-01-01 to 2027-01-01) - Building 7 Underground Parking
+Permit 1: active (2026-01-01 to 2027-01-01) - Dormitory 3 Underground Parking</div></section>
 
-<section><h2>Python Program — Insert</h2><pre class="todo">cur.execute("insert into … values (?, ?, ?)",
-            (v1, v2, v3))
-conn.commit()</pre><h2>Output</h2><div class="panel todo">[Paste a cropped screenshot of the program running here]</div></section>
+<section class="py"><h2>Python Program — Insert</h2><pre>conn.execute(
+    """
+    INSERT INTO vehicle (plate_number, make, model, color, owner_id)
+    VALUES (?, ?, ?, ?, ?)
+    """,
+    (plate_number, make, model, color, owner_id),
+)
+conn.commit()</pre><div class="out"><i>Plate number: DEMO-099
+Make: Toyota
+Model: Yaris
+Color (optional): White
+Owner ID: 2</i>
+Vehicle inserted.</div></section>
 
 <section><h2>Why ?</h2><h1>Typed text stays data, so it cannot change our SQL</h1></section>
 
 <!-- Bonus: delete what is not done -->
-<section>
+<section class="py">
   <h2>Bonus — Rollback: move a permit to a new car</h2>
-  <pre class="todo">begin;
-update …;
-insert into …;
-rollback;</pre>
-  <div class="said"><h2>Why it helps</h2><p>Both steps happen, or neither does</p></div>
+  <pre>try:
+    conn.execute("UPDATE permit SET status = 'revoked' …")
+    conn.execute("INSERT INTO permit …")
+    conn.execute("INSERT INTO permit_zone …")
+    conn.commit()
+except (sqlite3.Error, ValueError) as error:
+    conn.rollback()</pre>
+  <div class="out"><i>Active permit ID to close: 1
+New vehicle plate number: NOPE-000</i>
+Permit renewal failed: FOREIGN KEY constraint failed</div>
+  <p>Permit 1 stays active: both steps happen, or neither does</p>
 </section>
 
 <section>
@@ -260,7 +285,7 @@ on permit (plate_number);</pre>
 
 <section><h2>What we built</h2><h1>5 tables, 5 queries, a Python search and insert</h1></section>
 
-<section><h2>What was hardest</h2><h1 class="todo">[one sentence]</h1></section>
+<section><h2>What was hardest</h2><h1>Agreeing on BCNF</h1><p>We almost added a price table for fines. Then we saw that the guard decides the fine, not the reason, so fine_amount stays in violation.</p></section>
 
 <section><h2>What we would add next</h2><h1>Fines and online payment</h1></section>
 
