@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Team 9: Parking permits</title>
+  <title>Group 09: Parking permits</title>
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -27,15 +27,16 @@
 <section class="title">
   <img class="permit" src="img/permit.svg" alt="">
   <div>
+    <h2 class="kicker">IN401 · SQL Hack Day · Thursday 17 December 2026</h2>
     <h1>Parking permits</h1>
-    <p>Team 9</p>
+    <p>Group 09</p>
     <p>The database behind campus parking</p>
     <table class="team">
       <tr><td>Lo Hung-Chun</td><td>1123506</td><td>Table builder</td></tr>
       <tr><td>Carlene Amelya</td><td>1123522</td><td>Designer</td></tr>
       <tr><td>Erik Paperniuk</td><td>1123540</td><td>Query writer</td></tr>
       <tr><td>Lovenson Beaucicot</td><td>1123557</td><td>Programmer</td></tr>
-      <tr><td>Phiwumusa Mavin Nxumalo</td><td>1133541</td><td>Presenter</td></tr>
+      <tr><td>Musa</td><td>1133541</td><td>Presenter</td></tr>
     </table>
   </div>
 </section>
@@ -130,6 +131,37 @@
   </svg>
 </section>
 
+<section>
+  <h2>How we worked</h2>
+  <h1 class="mid">One task, one issue, one pull request</h1>
+  <svg class="org" viewBox="0 0 1680 200">
+    <defs>
+      <marker id="b3" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M1 1L9 5L1 9z" fill="#63a9ff"/></marker>
+    </defs>
+    <g><rect class="card " x="0" y="10" width="360" height="180" rx="24"/>
+    <text class="name" x="180" y="92">Issue</text>
+    <text class="work" x="180" y="144">one task, one name</text>
+    </g>
+    <path class="line" d="M368 100h56" marker-end="url(#b3)"/>
+    <g><rect class="card " x="440" y="10" width="360" height="180" rx="24"/>
+    <text class="name" x="620" y="92">Branch</text>
+    <text class="work" x="620" y="144">your own copy</text>
+    </g>
+    <path class="line" d="M808 100h56" marker-end="url(#b3)"/>
+    <g><rect class="card " x="880" y="10" width="360" height="180" rx="24"/>
+    <text class="name" x="1060" y="92">Pull request</text>
+    <text class="work" x="1060" y="144">a teammate checks it</text>
+    </g>
+    <path class="line" d="M1248 100h56" marker-end="url(#b3)"/>
+    <g class="ok"><rect class="card " x="1320" y="10" width="360" height="180" rx="24"/>
+    <text class="name" x="1500" y="92">Merge</text>
+    <text class="work" x="1500" y="144">into main</text>
+    </g>
+  </svg>
+  <p>18 issues and 15 pull requests from all five of us</p>
+  <p class="link">github.com/paperniuk/parking-permits</p>
+</section>
+
 <!-- ===== Musa ===== -->
 
 <section><h2>Who uses it?</h2><h1>Students, staff and campus guards</h1></section>
@@ -183,70 +215,77 @@
 <section><h2>Rows inserted</h2><h1>10 owners, 11 vehicles, 10 permits</h1><p>55 rows in 6 tables</p></section>
 <!-- ===== Erik ===== -->
 
-<section><h2>Query 1</h2><h1>Which cars may park in Building 7 today?</h1></section>
-
-<section><h2>SQL</h2><pre>select distinct v.plate_number, o.first_name, o.last_name
+<section class="query">
+  <h2 class="qt"><span>Query 1 —</span> Which cars may park in Building 7 today?</h2>
+  <div class="cols">
+    <div><h3>SQL</h3><pre>select distinct v.plate_number,
+       o.first_name, o.last_name
 from permit p
-join vehicle v on p.plate_number = v.plate_number
+join vehicle v
+  on p.plate_number = v.plate_number
 join owner o on v.owner_id = o.owner_id
-join permit_zone pz on p.permit_id = pz.permit_id
+join permit_zone pz
+  on p.permit_id = pz.permit_id
 join zone z on pz.zone_id = z.zone_id
-where z.zone_name = 'Building 7 Underground Parking'
+where z.zone_name =
+      'Building 7 Underground Parking'
   and p.status = 'active'
-  and current_date between p.start_date and p.end_date
-order by v.plate_number;</pre></section>
-
-<!-- <u> draws a number plate. <td class="yes"> is green, <td class="no"> is red -->
-<section>
-  <h2>Result</h2>
-  <img src="../docs/screenshots/q1.png" alt="Query 1 result">
-  <div class="said"><h2>What the result tells us</h2><p>Only two cars may park in Building 7 today.</p></div>
+  and current_date
+      between p.start_date and p.end_date
+order by v.plate_number;</pre></div>
+    <div><h3>Result</h3><img class="term" src="../docs/screenshots/q1_terminal.png" alt="Query 1 run in sqlite3"></div>
+  </div>
+  <div class="tells"><h3>What the result tells us</h3><p>Only two cars may park in Building 7 today.</p></div>
 </section>
 
-<section><h2>Query 2</h2><h1>Which zone has the most violations?</h1></section>
-
-<section><h2>SQL</h2><pre>select z.zone_name, count(*) as violation_count
+<section class="query">
+  <h2 class="qt"><span>Query 2 —</span> Which zone has the most violations?</h2>
+  <div class="cols">
+    <div><h3>SQL</h3><pre>select z.zone_name,
+       count(*) as violation_count
 from violation v
 join zone z on v.zone_id = z.zone_id
 group by z.zone_id, z.zone_name
-order by violation_count desc, z.zone_name;</pre></section>
-
-<section>
-  <h2>Result</h2>
-  <img src="../docs/screenshots/q2.png" alt="Query 2 result">
-  <div class="said"><h2>What the result tells us</h2><p>Building 7 has the most violations: 5 out of 10.</p></div>
+order by violation_count desc,
+         z.zone_name;</pre></div>
+    <div><h3>Result</h3><img class="term" src="../docs/screenshots/q2_terminal.png" alt="Query 2 run in sqlite3"></div>
+  </div>
+  <div class="tells"><h3>What the result tells us</h3><p>Building 7 has the most violations: 5 out of 10.</p></div>
 </section>
 
 <!-- ===== Lovenson ===== -->
 
-<section class="py"><h2>Python Program — Search</h2><pre>plate_number = input("Plate number: ").strip().upper()
+<section class="query">
+  <h2 class="qt"><span>Python Program —</span> Search</h2>
+  <div class="stack">
+    <h3>Code (with ? for every value)</h3>
+    <pre>plate_number = input("Plate number: ").strip().upper()
 rows = conn.execute(
-    """
-    SELECT v.plate_number, v.make, v.model, v.color, …
-    WHERE v.plate_number = ?
-    """,
+    "SELECT … FROM vehicle AS v … WHERE v.plate_number = ?",
     (plate_number,),
-).fetchall()</pre><div class="out"><i>Plate number: DEMO-001</i>
-DEMO-001 | Toyota Corolla | White
-Owner: Kevin Chou
-Permit 1: active (2026-01-01 to 2027-01-01) - Building 7 Underground Parking
-Permit 1: active (2026-01-01 to 2027-01-01) - Dormitory 3 Underground Parking</div></section>
+).fetchall()</pre>
+    <h3>Output</h3>
+    <img class="term" src="../docs/screenshots/py_search.png" alt="Search run in the terminal">
+  </div>
+  <div class="tells"><h3>Why ?</h3><p>The plate goes in as a value, so it cannot change the query.</p></div>
+</section>
 
-<section class="py"><h2>Python Program — Insert</h2><pre>conn.execute(
+<section class="query">
+  <h2 class="qt"><span>Python Program —</span> Insert</h2>
+  <div class="cols">
+    <div><h3>Code (with ? for every value)</h3><pre>conn.execute(
     """
-    INSERT INTO vehicle (plate_number, make, model, color, owner_id)
+    INSERT INTO vehicle
+        (plate_number, make, model, color, owner_id)
     VALUES (?, ?, ?, ?, ?)
     """,
     (plate_number, make, model, color, owner_id),
 )
-conn.commit()</pre><div class="out"><i>Plate number: DEMO-099
-Make: Toyota
-Model: Yaris
-Color (optional): White
-Owner ID: 2</i>
-Vehicle inserted.</div></section>
-
-<section><h2>Why ?</h2><h1>Typed text stays data, so it cannot change our SQL</h1></section>
+conn.commit()</pre></div>
+    <div><h3>Output</h3><img class="term" src="../docs/screenshots/py_insert.png" alt="Insert run in the terminal"></div>
+  </div>
+  <div class="tells"><h3>Why ?</h3><p>Typed text stays data, so it cannot change our SQL.</p></div>
+</section>
 
 <!-- Bonus: delete what is not done -->
 <section class="py">
@@ -258,25 +297,26 @@ Vehicle inserted.</div></section>
     conn.commit()
 except (sqlite3.Error, ValueError) as error:
     conn.rollback()</pre>
-  <div class="out"><i>Active permit ID to close: 1
-New vehicle plate number: NOPE-000</i>
-Permit renewal failed: FOREIGN KEY constraint failed</div>
-  <p>Permit 1 stays active: both steps happen, or neither does</p>
+  <p>Both steps happen, or neither does</p>
 </section>
 
-<section>
+<section class="py run">
+  <h2>Bonus — Rollback: a car that does not exist</h2>
+  <img class="term" src="../docs/screenshots/py_rollback.png" alt="A failed permit move, then a search">
+  <p>The move fails, so permit 1 stays active</p>
+</section>
+
+<section class="py">
   <h2>Bonus — Index: find the permits of one car</h2>
   <pre>create index idx_permit_plate_number
 on permit (plate_number);</pre>
-  <div class="pair">
-    <div><h2>Before</h2><p>SCAN<br><small>reads the whole table</small></p></div>
-    <div><h2>After</h2><p>SEARCH<br><small>goes straight to the car</small></p></div>
-  </div>
+  <img class="term" src="../docs/screenshots/index_terminal.png" alt="explain query plan before and after the index">
+  <p>Before, SQLite reads the whole table. After, it goes straight to the car.</p>
 </section>
 
 <!-- ===== Musa ===== -->
 
-<section><h2>What we built</h2><h1>5 tables, 5 queries, a Python search and insert</h1></section>
+<section><h2>What we built</h2><h1>6 tables, 55 rows, 5 queries, a Python search and insert</h1></section>
 
 <section><h2>What was hardest</h2><h1>Agreeing on BCNF</h1><p>We almost added a price table for fines. Then we saw that the guard decides the fine, not the reason, so fine_amount stays in violation.</p></section>
 
@@ -300,7 +340,12 @@ on permit (plate_number);</pre>
 
 <section class="title">
   <img class="permit" src="img/permit.svg" alt="">
-  <div><h1>Questions?</h1><p class="link">github.com/paperniuk/parking-permits</p></div>
+  <div>
+    <h2 class="kicker">Group 09 · Parking permits</h2>
+    <h1>Questions?</h1>
+    <p class="names">Musa · Carlene · Hung-Chun · Erik · Lovenson</p>
+    <p class="link">github.com/paperniuk/parking-permits</p>
+  </div>
 </section>
 
 <script src="slides.js"></script>
