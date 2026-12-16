@@ -56,8 +56,9 @@ function bayList(zoneId) {
     for (let i = 0; i < 6; i++) top.push({ x: 130 + i * 100, y: 142, a: 0, w: 90, bike: false });
     for (let i = 0; i < 6; i++) bot.push({ x: 130 + i * 100, y: 327, a: 180, w: 90, bike: false });
   } else if (zoneId === 2) {
-    for (let i = 0; i < 6; i++) narrow.push({ x: 898 + i * 64, y: 142, a: 0, w: 60, bike: true });
-    for (let i = 0; i < 6; i++) bot.push({ x: 820 + i * 95, y: 327, a: 180, w: 90, bike: false });
+    // the moto lot has motorcycle bays only
+    for (let i = 0; i < 6; i++) top.push({ x: 898 + i * 64, y: 142, a: 0, w: 60, bike: true });
+    for (let i = 0; i < 6; i++) bot.push({ x: 898 + i * 64, y: 327, a: 180, w: 60, bike: true });
   } else {
     for (let i = 0; i < 8; i++) top.push({ x: 220 + i * 100, y: 537, a: 0, w: 90, bike: false });
     for (let i = 0; i < 8; i++) bot.push({ x: 220 + i * 100, y: 722, a: 180, w: 90, bike: false });

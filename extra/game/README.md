@@ -68,6 +68,12 @@ before the permit check (`result: "full"`, the car stops at the gate and
 turns back), so no lot ever takes more cars than it has bays. The course
 capacities (120 / 250 / 100) in `db/` stay as they are.
 
+The moto lot is for motorcycles only (`BIKE_MODELS`, by model): a car cannot
+buy a Motorcycle Parking permit (`Motorcycles only.`) and a car that tries to
+park there gets a red gate with the reason `motorcycles only`; parking anyway
+there always ends in a ticket. Motorcycles may also park in the car lots, and
+the projector draws the moto zone with motorcycle bays only.
+
 The projector draws one drone view of a full parking complex: the entrance
 and the exit with gates and barriers, the road with lamps, the buildings
 (BUILDING 7, MOTORCYCLE SHED, DORM 3), trees, and the three lots as a single

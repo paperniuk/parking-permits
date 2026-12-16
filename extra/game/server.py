@@ -46,6 +46,10 @@ PLAYER_ID_RE = re.compile(r"^[0-9a-f]{32}$")
 LOT_PLATE_RE = re.compile(r"^DEMO-\d{3}$")
 ACTION_COOLDOWN = 2.0
 FINE_AMOUNTS = (300, 400, 500, 800)
+
+# A motorcycle, by model. The moto lot is for these and only these; the
+# same list drives the sprites on both screens.
+BIKE_MODELS = ("CBR500R", "MT-07", "Ninja 400")
 TABLE_NAMES = ("owner", "vehicle", "zone", "permit", "permit_zone", "violation")
 
 # Short fixed lists for "register a new car". Players pick, never type.
@@ -59,6 +63,7 @@ VIOLATION_REASON = {
     "permit revoked": "Illegal parking",
     "permit expired": "Expired permit",
     "permit for other zones": "Parking in restricted zone",
+    "motorcycles only": "Illegal parking",
 }
 
 # Every statement the game runs. Values always go in with ?.
@@ -665,47 +670,65 @@ class GameHandler(BaseHTTPRequestHandler):
             push_gate_event(plate, zone_id, "full", veh["color"], veh["model"])
             return {"ok": True, "result": "full", "zone_name": zone["zone_name"], "sql": sql}
 
-        # The check: one query joining active_permits, permit_zone and zone.
-        n = conn.execute(Q_PERMIT_CHECK, (plate, zone_id)).fetchone()["n"]
-        sql.append(render_sql(Q_PERMIT_CHECK, (plate, zone_id)))
-        log_stmt(conn, Q_PERMIT_CHECK, (plate, zone_id), "ok")
-
-        if n > 0:
-            with WRITE_LOCK:
-                conn.execute("BEGIN IMMEDIATE")
-                try:
-                    # Re-count inside the transaction: two players cannot take
-                    # the last spot at once.
-                    if self._lot_full(conn, zone_id, spots, sql):
-                        safe_rollback(conn)
-                        push_gate_event(plate, zone_id, "full", veh["color"], veh["model"])
-                        return {"ok": True, "result": "full",
-                                "zone_name": zone["zone_name"], "sql": sql}
-                    self._park_insert(conn, plate, zone_id)
-                    conn.execute("COMMIT")
-                except Exception:
-                    safe_rollback(conn)
-                    raise
-            push_gate_event(plate, zone_id, "green", veh["color"], veh["model"])
-            return {"ok": True, "result": "green", "zone_name": zone["zone_name"], "sql": sql}
-
-        reason = conn.execute(Q_PARK_REASON, (plate,)).fetchone()["reason"]
-        sql.append(render_sql(Q_PARK_REASON, (plate,)))
-        log_stmt(conn, Q_PARK_REASON, (plate,), "ok")
-
-        if not anyway:
+        # The moto lot is for motorcycles only: a car never gets green there,
+        # and "park anyway" is not a maybe but a sure ticket.
+        bikes_only = zone_id == 2 and veh["model"] not in BIKE_MODELS
+        if bikes_only and not anyway:
             push_gate_event(plate, zone_id, "red", veh["color"], veh["model"])
             return {
                 "ok": True,
                 "result": "red",
-                "reason": reason,
+                "reason": "motorcycles only",
                 "zone_id": zone_id,
                 "zone_name": zone["zone_name"],
                 "monthly_fee": float(zone["monthly_fee"]),
                 "sql": sql,
             }
 
-        caught = random.random() < 0.5
+        if not bikes_only:
+            # The check: one query joining active_permits, permit_zone and zone.
+            n = conn.execute(Q_PERMIT_CHECK, (plate, zone_id)).fetchone()["n"]
+            sql.append(render_sql(Q_PERMIT_CHECK, (plate, zone_id)))
+            log_stmt(conn, Q_PERMIT_CHECK, (plate, zone_id), "ok")
+
+            if n > 0:
+                with WRITE_LOCK:
+                    conn.execute("BEGIN IMMEDIATE")
+                    try:
+                        # Re-count inside the transaction: two players cannot
+                        # take the last spot at once.
+                        if self._lot_full(conn, zone_id, spots, sql):
+                            safe_rollback(conn)
+                            push_gate_event(plate, zone_id, "full", veh["color"], veh["model"])
+                            return {"ok": True, "result": "full",
+                                    "zone_name": zone["zone_name"], "sql": sql}
+                        self._park_insert(conn, plate, zone_id)
+                        conn.execute("COMMIT")
+                    except Exception:
+                        safe_rollback(conn)
+                        raise
+                push_gate_event(plate, zone_id, "green", veh["color"], veh["model"])
+                return {"ok": True, "result": "green", "zone_name": zone["zone_name"], "sql": sql}
+
+            reason = conn.execute(Q_PARK_REASON, (plate,)).fetchone()["reason"]
+            sql.append(render_sql(Q_PARK_REASON, (plate,)))
+            log_stmt(conn, Q_PARK_REASON, (plate,), "ok")
+
+            if not anyway:
+                push_gate_event(plate, zone_id, "red", veh["color"], veh["model"])
+                return {
+                    "ok": True,
+                    "result": "red",
+                    "reason": reason,
+                    "zone_id": zone_id,
+                    "zone_name": zone["zone_name"],
+                    "monthly_fee": float(zone["monthly_fee"]),
+                    "sql": sql,
+                }
+            caught = random.random() < 0.5
+        else:
+            reason = "motorcycles only"
+            caught = True
         ticket = None
         with WRITE_LOCK:
             conn.execute("BEGIN IMMEDIATE")
@@ -770,6 +793,9 @@ class GameHandler(BaseHTTPRequestHandler):
         zone = conn.execute(Q_ZONE_ONE, (zone_id,)).fetchone()
         if zone is None:
             raise ApiError("Pick a zone.", 400)
+        veh = conn.execute(Q_VEHICLE_ONE, (plate,)).fetchone()
+        if zone_id == 2 and veh["model"] not in BIKE_MODELS:
+            raise ApiError("Motorcycles only.", 409)
 
         # Dates from the database itself, so "today" matches CURRENT_DATE.
         today = conn.execute(Q_TODAY).fetchone()["d"]

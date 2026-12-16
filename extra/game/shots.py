@@ -174,8 +174,20 @@ def eval_page(page, expression):
 
 
 def seed_cars(count=34):
-    """30 registered cars with a permit, parked in the zone they bought."""
-    made = threading.Event()
+    """Registered cars with a permit, parked where they fit.
+
+    Bikes go to the moto lot; cars fill Building 7 first and then Dormitory 3,
+    so the projector shot shows full lots and the phone states still find a
+    free bay in Dormitory 3.
+    """
+    car_slots = {}
+    cars = 0
+    for i in range(count):
+        if MODELS[i % len(MODELS)] in ("MT-07", "Ninja 400"):
+            car_slots[i] = 2
+        else:
+            cars += 1
+            car_slots[i] = 1 if cars <= 12 else (3 if cars <= 20 else 1)
 
     def one(index):
         player = Player()
@@ -183,7 +195,7 @@ def seed_cars(count=34):
         model = MODELS[index % len(MODELS)]
         color = COLORS[index % len(COLORS)]
         make = MAKES[model]
-        zone = index % 3 + 1
+        zone = car_slots[index]
         player.post("/api/register", {"make": make, "model": model,
                                       "color": color, "owner_id": index % 10 + 1})
         time.sleep(2.1)
@@ -323,12 +335,14 @@ def main():
                 if unpaid > 0:
                     got = True
                     break
-                # leave, and make sure the car really left before trying again
-                for _ in range(3):
-                    eval_page(page, 'doAction("/api/leave")')
+                # leave over HTTP: same cookie, same server state, no page tricks
+                for tries in range(3):
+                    lv = caught.post("/api/leave", {})
                     time.sleep(2.3)
-                    if db_count(
-                        "SELECT COUNT(*) FROM parked WHERE plate_number = 'DEMO-011'") == 0:
+                    left = db_count(
+                        "SELECT COUNT(*) FROM parked WHERE plate_number = 'DEMO-011'")
+                    print(f"    leave try {tries}: {lv.get('error') or 'ok'}, standing now {left}")
+                    if left == 0:
                         break
             if not got:
                 print("the guard never caught the car; ticket shot skipped")
