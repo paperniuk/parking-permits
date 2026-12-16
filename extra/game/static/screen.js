@@ -500,7 +500,15 @@ function renderPanels(data) {
   $("#players").textContent = data.players + (data.players === 1 ? " player" : " players");
   if (!qrDrawn && data.play_url && typeof QRCode !== "undefined") {
     qrDrawn = true;
-    new QRCode($("#qr"), { text: data.play_url, width: 114, height: 114, correctLevel: QRCode.CorrectLevel.M });
+    new QRCode($("#qr"), { text: data.play_url, width: 168, height: 168, correctLevel: QRCode.CorrectLevel.M });
+    const qrBig = $("#qr-big");
+    if (qrBig) {
+      new QRCode(qrBig, { text: data.play_url, width: 420, height: 420, correctLevel: QRCode.CorrectLevel.M });
+    }
+    const qrUrl = $("#qr-url");
+    if (qrUrl) {
+      qrUrl.textContent = data.play_url.replace(/^https?:\/\//, "");
+    }
   }
 }
 
@@ -648,6 +656,31 @@ document.addEventListener("keydown", (e) => {
 function money(n) {
   const v = Math.round(n * 100) / 100;
   return "$" + (Number.isInteger(v) ? v.toLocaleString("en-US") : v.toFixed(2));
+}
+
+/* ---------- QR code enlarge modal ---------- */
+
+const qrBtn = $("#qr-btn");
+const qrDialog = $("#qr-dialog");
+
+if (qrBtn && qrDialog) {
+  qrBtn.addEventListener("click", () => {
+    if (!qrDialog.open) qrDialog.showModal();
+  });
+  // Fallback for <dialog closedby="any"> when unsupported (e.g. Safari)
+  if (!("closedBy" in HTMLDialogElement.prototype)) {
+    const outside = (e, dialog) => {
+      const r = dialog.getBoundingClientRect();
+      return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
+    };
+    let pressedOutside = false;
+    qrDialog.addEventListener("pointerdown", (e) => {
+      pressedOutside = outside(e, qrDialog);
+    });
+    qrDialog.addEventListener("pointerup", (e) => {
+      if (pressedOutside && outside(e, qrDialog)) qrDialog.close();
+    });
+  }
 }
 
 /* ---------- boot ---------- */

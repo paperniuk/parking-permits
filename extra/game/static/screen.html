@@ -23,10 +23,13 @@
     <main id="lots"></main>
     <aside id="rail">
       <div class="rail-card" id="qr-row">
-        <div id="qr"></div>
+        <button id="qr-btn" type="button" class="qr-btn" aria-label="Enlarge QR code" title="Click to enlarge QR code">
+          <div id="qr"></div>
+        </button>
         <div>
           <div id="players" class="players">0 players</div>
           <div class="scan">Scan to play</div>
+          <div class="qr-hint">Click QR to enlarge</div>
         </div>
       </div>
       <div class="rail-card">
@@ -47,6 +50,12 @@
       <div id="ticker"></div>
     </footer>
   </div>
+  <dialog id="qr-dialog" class="qr-dialog" closedby="any" aria-labelledby="qr-dialog-title">
+    <h1 id="qr-dialog-title">Scan to play</h1>
+    <div id="qr-big" class="qr-big"></div>
+    <p id="qr-url" class="qr-url"></p>
+    <p class="qr-close-hint">Click anywhere outside or press Esc to close</p>
+  </dialog>
   <script src="/static/sprites.js"></script>
   <script src="/static/qrcode.min.js"></script>
   <script src="/static/screen.js"></script>
