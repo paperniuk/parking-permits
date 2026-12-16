@@ -31,8 +31,10 @@ DB = os.path.join(HERE, "game.db")
 CHROME = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
 DEBUG_PORT = 9333
 
-MODELS = ("Corolla", "CBR500R", "MT-07", "Ninja 400", "Focus", "Swift", "Civic", "Yaris")
-COLORS = ("White", "Black", "Red", "Blue", "Silver", "Grey", "Green", "Yellow")
+MODELS = ("Corolla", "Civic", "Yaris", "MT-07", "Focus", "320i", "Swift", "Ninja 400")
+COLORS = ("White", "Black", "Red", "Blue", "Silver", "Grey")
+MAKES = {"Corolla": "Toyota", "Civic": "Honda", "Yaris": "Toyota", "MT-07": "Yamaha",
+         "Focus": "Ford", "320i": "BMW", "Swift": "Nissan", "Ninja 400": "Yamaha"}
 
 
 # ---------- a minimal WebSocket client, because stdlib ----------
@@ -180,7 +182,7 @@ def seed_cars(count=34):
         player.get("/api/me")
         model = MODELS[index % len(MODELS)]
         color = COLORS[index % len(COLORS)]
-        make = "Toyota" if model in ("Corolla", "Civic", "Yaris") else "Honda"
+        make = MAKES[model]
         zone = index % 3 + 1
         player.post("/api/register", {"make": make, "model": model,
                                       "color": color, "owner_id": index % 10 + 1})
@@ -276,10 +278,10 @@ def main():
         green.get("/api/me")
         green.post("/api/take", {"plate_number": "DEMO-004"})
         time.sleep(2.1)
-        green.post("/api/buy", {"zone_id": 1})
+        green.post("/api/buy", {"zone_id": 3})
         time.sleep(2.1)
         phone(green.cookie,
-              'doAction("/api/park", {zone_id: 1})', 1.0, "play-green.png")
+              'doAction("/api/park", {zone_id: 3})', 1.0, "play-green.png")
 
         # red: expired permit, the barrier stays down, the sign says why
         red = Player()
@@ -287,7 +289,7 @@ def main():
         red.post("/api/take", {"plate_number": "DEMO-002"})
         time.sleep(2.1)
         phone(red.cookie,
-              'doAction("/api/park", {zone_id: 1})', 2.2, "play-red.png")
+              'doAction("/api/park", {zone_id: 3})', 2.2, "play-red.png")
 
         # ticket: park anyway until the guard catches it.
         # DEMO-011 has no permit, so the gate is red and the ticket is real.
@@ -305,10 +307,10 @@ def main():
             time.sleep(1.4)
             got = False
             for attempt in range(8):
-                eval_page(page, 'doAction("/api/park", {zone_id: 1})')
+                eval_page(page, 'doAction("/api/park", {zone_id: 3})')
                 time.sleep(2.2)
-                eval_page(page, 'doAction("/api/park", {zone_id: 1, anyway: true})')
-                time.sleep(2.4)
+                eval_page(page, 'doAction("/api/park", {zone_id: 3, anyway: true})')
+                time.sleep(2.9)
                 last = eval_page(page, 'JSON.stringify(window.__lastAction || null)')
                 unpaid = db_count(
                     "SELECT COUNT(*) FROM violation WHERE plate_number = 'DEMO-011' AND paid = 0")
@@ -321,8 +323,13 @@ def main():
                 if unpaid > 0:
                     got = True
                     break
-                eval_page(page, 'doAction("/api/leave")')
-                time.sleep(2.2)
+                # leave, and make sure the car really left before trying again
+                for _ in range(3):
+                    eval_page(page, 'doAction("/api/leave")')
+                    time.sleep(2.3)
+                    if db_count(
+                        "SELECT COUNT(*) FROM parked WHERE plate_number = 'DEMO-011'") == 0:
+                        break
             if not got:
                 print("the guard never caught the car; ticket shot skipped")
             else:
